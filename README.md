@@ -15,7 +15,7 @@ for how the system evolved.
 | Express server and project structure | in place |
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
-| REST API (books, categories, loans) | planned |
+| REST API | catalogue reads done; writes, categories and loans next |
 | Responsive Bootstrap frontend | planned |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
@@ -234,6 +234,55 @@ Returns the signed-in user, for restoring session state on page load. Requires a
 | --- | --- |
 | `200 OK` | `{ user }` |
 | `401 Unauthorized` | no token, an invalid or expired token, or a deactivated account |
+
+### `GET /api/books`
+
+Public catalogue search. Every parameter is optional.
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `q` | free text, matched against title, author and ISBN | — |
+| `categoryId` | positive integer | — |
+| `available` | `true` to hide titles with no free copy | `false` |
+| `sort` | `title`, `author`, `year`, `added`, `availability` | `title` |
+| `order` | `asc`, `desc` | `asc` |
+| `page` | 1-based page number | `1` |
+| `pageSize` | 1–50 | `12` |
+
+```http
+GET /api/books?q=network&available=true&sort=year&order=desc&page=1&pageSize=12
+```
+
+```json
+{
+  "books": [ { "id": 2, "title": "...", "isAvailable": true, "category": { "id": 1, "name": "Computer Science" } } ],
+  "pagination": { "page": 1, "pageSize": 12, "total": 1, "totalPages": 1, "hasNext": false, "hasPrevious": false }
+}
+```
+
+A search with no matches is `200` with an empty array, not `404`: the collection
+exists, it simply has no matching members. An unknown `sort` value or a `pageSize`
+above the cap is rejected with `422` rather than silently ignored.
+
+Two details in this query are worth noting:
+
+- **Sorting cannot be parameterised.** SQL allows bound parameters for values but
+  not for identifiers, so a column name in `ORDER BY` has to be interpolated. The
+  request's own text never reaches the statement: `sort` is looked up in a fixed
+  allow-list of five columns, and anything else fails validation first. This is the
+  one place where the usual "bind everything" rule cannot apply, which is exactly why
+  it is handled explicitly.
+- **`LIKE` metacharacters are escaped**, so searching for `%` or `_` matches those
+  characters literally instead of turning into a wildcard that returns the whole
+  catalogue.
+
+The page and its total come from one round trip, using `COUNT(*) OVER ()` alongside
+the rows rather than issuing a separate counting query.
+
+### `GET /api/books/:id`
+
+Returns `200` with `{ book }`, `404` when no book has that id, or `422` when the id
+is not a positive integer.
 
 ### Authorisation
 

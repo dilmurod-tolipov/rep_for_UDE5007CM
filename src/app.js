@@ -8,6 +8,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/error-handler');
 const { apiLimiter, authLimiter } = require('./middleware/rate-limit');
 const { securityHeaders, crossOrigin } = require('./middleware/security');
 const authRouter = require('./routes/auth');
+const booksRouter = require('./routes/books');
 const healthRouter = require('./routes/health');
 
 const app = express();
@@ -49,6 +50,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // REST API.
 app.use('/api', healthRouter);
 app.use('/api', authRouter);
+app.use('/api', booksRouter);
 
 // Unmatched API route, then the single error-to-response boundary. Both must be
 // registered after every route.
