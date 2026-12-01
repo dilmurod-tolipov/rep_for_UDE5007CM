@@ -1,6 +1,6 @@
 'use strict';
 
-const { param, query } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const bookRepository = require('../repositories/book-repository');
 
@@ -58,4 +58,84 @@ const bookIdRules = [
   param('id').isInt({ min: 1 }).withMessage('The book id must be a positive whole number.').toInt(),
 ];
 
-module.exports = { listRules, bookIdRules };
+/**
+ * Rules for creating or replacing a book.
+ *
+ * available_copies is deliberately absent: it is derived from total_copies and
+ * the loans in progress, so accepting it from a client would let a librarian
+ * desynchronise the catalogue from reality with one careless request.
+ *
+ * The ISBN check accepts the 10- and 13-digit forms with optional hyphens and
+ * the trailing X used as a check digit in ISBN-10.
+ */
+const bookBodyRules = [
+  body('title')
+    .exists({ values: 'falsy' })
+    .withMessage('A title is required.')
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 200 })
+    .withMessage('The title must be 200 characters or fewer.'),
+
+  body('author')
+    .exists({ values: 'falsy' })
+    .withMessage('An author is required.')
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 160 })
+    .withMessage('The author must be 160 characters or fewer.'),
+
+  body('isbn')
+    .exists({ values: 'falsy' })
+    .withMessage('An ISBN is required.')
+    .bail()
+    .trim()
+    .matches(/^(?:\d[\d-]{8,18}[\dX])$/i)
+    .withMessage('Enter a valid 10 or 13 digit ISBN, with or without hyphens.'),
+
+  body('categoryId')
+    .exists({ values: 'falsy' })
+    .withMessage('A category is required.')
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage('categoryId must be a positive whole number.')
+    .toInt(),
+
+  body('publishedYear')
+    .optional({ values: 'null' })
+    .isInt({ min: 1450, max: 2100 })
+    .withMessage('The publication year must be between 1450 and 2100.')
+    .toInt(),
+
+  body('totalCopies')
+    .exists({ values: 'falsy' })
+    .withMessage('The number of copies is required.')
+    .bail()
+    .isInt({ min: 0, max: 1000 })
+    .withMessage('The number of copies must be between 0 and 1000.')
+    .toInt(),
+
+  body('coverUrl')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isURL({ protocols: ['http', 'https'], require_protocol: true })
+    .withMessage('The cover image must be a valid http or https URL.')
+    .isLength({ max: 500 })
+    .withMessage('That cover URL is too long.'),
+
+  body('description')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 2000 })
+    .withMessage('The description must be 2000 characters or fewer.'),
+
+  // Reject a client that tries to set availability directly, rather than
+  // ignoring it silently: a request that would not do what it says should fail
+  // loudly.
+  body('availableCopies')
+    .not()
+    .exists()
+    .withMessage('availableCopies is managed by the system and cannot be set directly.'),
+];
+
+module.exports = { listRules, bookIdRules, bookBodyRules };

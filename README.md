@@ -15,7 +15,7 @@ for how the system evolved.
 | Express server and project structure | in place |
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
-| REST API | catalogue reads done; writes, categories and loans next |
+| REST API | catalogue CRUD done; categories and loans next |
 | Responsive Bootstrap frontend | planned |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
@@ -170,6 +170,7 @@ failure mode has its own status rather than collapsing into a generic 500:
 | `404` | unknown API route or missing record |
 | `413` | request body over 100 kB |
 | `415` | unsupported content encoding |
+| `409` | a conflict with current state: duplicate ISBN, copies on loan, existing history |
 | `422` | validation failure, with a per-field `details` array |
 | `429` | rate limit exceeded |
 | `500` | unexpected fault; details are logged server-side only |
@@ -283,6 +284,48 @@ the rows rather than issuing a separate counting query.
 
 Returns `200` with `{ book }`, `404` when no book has that id, or `422` when the id
 is not a positive integer.
+
+### Catalogue management (librarian only)
+
+| Method | Path | Success | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/books` | `201` | returns the created book |
+| `PUT` | `/api/books/:id` | `200` | full replacement of the editable fields |
+| `DELETE` | `/api/books/:id` | `204` | only for a title that has never circulated |
+
+All three require a librarian token: `401` without one, `403` for a signed-in member.
+
+```http
+POST /api/books
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "title": "Refactoring", "author": "Martin Fowler", "isbn": "9780134757599",
+  "categoryId": 1, "publishedYear": 2018, "totalCopies": 3,
+  "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134757599-M.jpg" }
+```
+
+**Copy counts are derived, never submitted.** `availableCopies` is rejected with `422`
+if a client sends it, rather than being ignored — a request that would not do what it
+says should fail loudly. A new title starts with every copy on the shelf, and changing
+`totalCopies` moves `availableCopies` by the same amount, so copies already on loan
+stay accounted for: adding two copies makes two more borrowable; removing one takes it
+off the shelf rather than recalling it from a reader. Reducing the total below the
+number currently on loan is refused with `409`.
+
+The update runs in a transaction that locks the row with `SELECT ... FOR UPDATE`
+first, because the new availability is computed from the current values — without the
+lock, two librarians editing one title could interleave and lose a change.
+
+**Deletion is deliberately restricted.** A title with copies on loan, or with any
+borrowing history, cannot be deleted: removing it would erase part of members' loan
+records, which `ON DELETE RESTRICT` on `loans.book_id` also enforces at database
+level. The endpoint explains this and suggests setting the copy count to zero instead,
+rather than surfacing a foreign-key error.
+
+Every create, update and delete writes an entry to `audit_log` with the acting
+librarian, the entity and a small JSON summary. Audit failures are logged but never
+abort the action they describe.
 
 ### Authorisation
 

@@ -145,18 +145,147 @@ async function count({ term, categoryId, availableOnly }) {
 
 /**
  * Loads one book by id, or null when it does not exist.
+ *
+ * The optional client matters: a read issued on the pool cannot see the
+ * uncommitted work of an open transaction, so a caller that has just written
+ * inside one must pass its client or it will read the previous state.
+ *
  * @param {number} id
+ * @param {import('pg').PoolClient} [client]
  */
-async function findById(id) {
-  const row = await db.queryOne(
-    `SELECT ${BOOK_COLUMNS}
+async function findById(id, client) {
+  const sql = `SELECT ${BOOK_COLUMNS}
        FROM books b
        JOIN categories c ON c.id = b.category_id
-      WHERE b.id = $1`,
-    [id],
-  );
+      WHERE b.id = $1`;
+
+  const row = client ? (await client.query(sql, [id])).rows[0] || null : await db.queryOne(sql, [id]);
 
   return row ? toBook(row) : null;
+}
+
+/**
+ * Inserts a book. A new title starts with every copy on the shelf.
+ *
+ * @param {object} input
+ * @param {import('pg').PoolClient} [client]
+ */
+async function create(input, client) {
+  const runner = client || db;
+
+  const { rows } = await runner.query(
+    `INSERT INTO books (title, author, isbn, category_id, published_year,
+                        total_copies, available_copies, cover_url, description)
+          VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)
+       RETURNING id`,
+    [
+      input.title,
+      input.author,
+      input.isbn,
+      input.categoryId,
+      input.publishedYear ?? null,
+      input.totalCopies,
+      input.coverUrl ?? null,
+      input.description ?? null,
+    ],
+  );
+
+  return findById(rows[0].id, client);
+}
+
+/**
+ * Updates a book's details and keeps the copy counts consistent.
+ *
+ * available_copies is not accepted from the client: it is derived. Changing
+ * total_copies moves available_copies by the same amount, so copies already on
+ * loan stay accounted for - adding two copies makes two more borrowable, and
+ * removing one takes one off the shelf rather than recalling it from a reader.
+ *
+ * @param {number} id
+ * @param {object} input
+ * @param {import('pg').PoolClient} client must run in a transaction
+ */
+async function update(id, input, client) {
+  const { rows } = await client.query(
+    `UPDATE books
+        SET title = $2,
+            author = $3,
+            isbn = $4,
+            category_id = $5,
+            published_year = $6,
+            cover_url = $7,
+            description = $8,
+            available_copies = available_copies + ($9 - total_copies),
+            total_copies = $9
+      WHERE id = $1
+    RETURNING id`,
+    [
+      id,
+      input.title,
+      input.author,
+      input.isbn,
+      input.categoryId,
+      input.publishedYear ?? null,
+      input.coverUrl ?? null,
+      input.description ?? null,
+      input.totalCopies,
+    ],
+  );
+
+  return rows.length > 0;
+}
+
+/**
+ * Locks a book row for update and returns its copy counts.
+ *
+ * SELECT ... FOR UPDATE holds the row until the transaction ends, so two
+ * librarians editing the same title cannot interleave and lose one another's
+ * change.
+ *
+ * @param {number} id
+ * @param {import('pg').PoolClient} client
+ */
+function lockForUpdate(id, client) {
+  return client
+    .query('SELECT id, total_copies, available_copies FROM books WHERE id = $1 FOR UPDATE', [id])
+    .then(({ rows }) => rows[0] || null);
+}
+
+/** Deletes a book. The caller is responsible for checking loan history first. */
+async function remove(id, client) {
+  const runner = client || db;
+  const { rowCount } = await runner.query('DELETE FROM books WHERE id = $1', [id]);
+  return rowCount > 0;
+}
+
+/**
+ * How many copies of a book are currently out on loan, and how many loan
+ * records exist in total. Both matter before a destructive change.
+ *
+ * @param {number} id
+ * @param {import('pg').PoolClient} [client]
+ */
+function loanCounts(id, client) {
+  const runner = client || db;
+
+  return runner
+    .query(
+      `SELECT count(*) FILTER (WHERE returned_at IS NULL)::int AS open_loans,
+              count(*)::int AS total_loans
+         FROM loans
+        WHERE book_id = $1`,
+      [id],
+    )
+    .then(({ rows }) => rows[0]);
+}
+
+/** Finds a book by ISBN, optionally ignoring one id (used when updating). */
+function findByIsbn(isbn, exceptId = null) {
+  return db.queryOne(
+    `SELECT id, title FROM books
+      WHERE isbn = $1 AND ($2::int IS NULL OR id <> $2)`,
+    [isbn, exceptId],
+  );
 }
 
 /**
@@ -185,4 +314,17 @@ function toBook(row) {
   };
 }
 
-module.exports = { search, findById, count, toBook, SORT_COLUMNS, DEFAULT_SORT };
+module.exports = {
+  search,
+  findById,
+  count,
+  create,
+  update,
+  remove,
+  lockForUpdate,
+  loanCounts,
+  findByIsbn,
+  toBook,
+  SORT_COLUMNS,
+  DEFAULT_SORT,
+};
