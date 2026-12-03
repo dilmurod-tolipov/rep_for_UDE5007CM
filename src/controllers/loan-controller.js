@@ -1,0 +1,180 @@
+'use strict';
+
+const config = require('../config/env');
+const db = require('../db');
+const auditRepository = require('../repositories/audit-repository');
+const bookRepository = require('../repositories/book-repository');
+const loanRepository = require('../repositories/loan-repository');
+const loanPolicy = require('../services/loan-policy');
+const AppError = require('../utils/app-error');
+
+/**
+ * POST /api/loans   (any signed-in user)
+ *
+ * Borrows a copy. Body: { bookId }
+ *
+ * The whole operation is one transaction, because two tables change together:
+ * a loan row appears and the book loses an available copy. If either half
+ * failed on its own the catalogue would be lying about its shelves.
+ *
+ * 201 Created | 404 unknown book | 409 policy or availability refusal
+ */
+async function borrow(req, res) {
+  const { bookId } = req.body;
+  const userId = req.user.id;
+
+  const loan = await db.withTransaction(async (client) => {
+    // Lock the book row first. Availability is read and then written, so
+    // without the lock two members could both see the last copy as free and
+    // both borrow it - the classic lost update.
+    const book = await bookRepository.lockForUpdate(bookId, client);
+
+    if (!book) {
+      throw AppError.notFound('No book was found with that id.');
+    }
+
+    const existing = await loanRepository.findOpenForBook(userId, bookId, client);
+    if (existing) {
+      throw AppError.conflict('You already have this title on loan.');
+    }
+
+    const { open_loans: openLoans, overdue_loans: overdueLoans } =
+      await loanRepository.activeSummary(userId, client);
+
+    if (overdueLoans > 0) {
+      throw AppError.conflict(
+        `You have ${overdueLoans} overdue ${overdueLoans === 1 ? 'item' : 'items'}. ` +
+          'Please return them before borrowing anything else.',
+      );
+    }
+
+    if (openLoans >= config.maxActiveLoans) {
+      throw AppError.conflict(
+        `You already have ${openLoans} items on loan, which is the limit of ${config.maxActiveLoans}.`,
+      );
+    }
+
+    if (book.available_copies < 1) {
+      throw AppError.conflict('Every copy of this title is currently on loan.');
+    }
+
+    const dueAt = loanPolicy.dueDate();
+
+    let loanId;
+    try {
+      loanId = await loanRepository.create({ userId, bookId, dueAt }, client);
+    } catch (error) {
+      // The partial unique index is the real guarantee behind the check above,
+      // and it is what would catch two simultaneous requests from one member.
+      if (loanRepository.isDuplicateOpenLoan(error)) {
+        throw AppError.conflict('You already have this title on loan.');
+      }
+      throw error;
+    }
+
+    await client.query('UPDATE books SET available_copies = available_copies - 1 WHERE id = $1', [
+      bookId,
+    ]);
+
+    await auditRepository.record(
+      {
+        userId,
+        action: 'loan.borrow',
+        entity: 'loan',
+        entityId: loanId,
+        details: { bookId, dueAt: dueAt.toISOString() },
+      },
+      client,
+    );
+
+    return loanRepository.findById(loanId, client);
+  });
+
+  res.status(201).json({ loan, policy: loanPolicy.describe() });
+}
+
+/**
+ * PATCH /api/loans/:id/return
+ *
+ * Returns a borrowed copy. A member may return their own loan; a librarian may
+ * return any, because books come back over the desk.
+ *
+ * The fine is calculated at this moment from the due date, capped by policy,
+ * and stored on the loan so the amount a member was charged stays on record
+ * even if the policy later changes.
+ *
+ * 200 OK | 403 someone else's loan | 404 unknown loan | 409 already returned
+ */
+async function returnLoan(req, res) {
+  const loanId = req.params.id;
+  const actor = req.user;
+
+  const result = await db.withTransaction(async (client) => {
+    const loan = await loanRepository.lockForUpdate(loanId, client);
+
+    if (!loan) {
+      throw AppError.notFound('No loan was found with that id.');
+    }
+
+    if (loan.user_id !== actor.id && actor.role !== 'librarian') {
+      throw AppError.forbidden('You can only return your own loans.');
+    }
+
+    if (loan.returned_at) {
+      throw AppError.conflict('This loan has already been returned.');
+    }
+
+    const returnedAt = new Date();
+    const fineCents = loanPolicy.fineCents(loan.due_at, returnedAt);
+    const daysOverdue = loanPolicy.daysOverdue(loan.due_at, returnedAt);
+
+    const closed = await loanRepository.close(loanId, { returnedAt, fineCents }, client);
+
+    if (!closed) {
+      // Another transaction closed it between the lock and the update.
+      throw AppError.conflict('This loan has already been returned.');
+    }
+
+    // LEAST keeps the count within the total even if the catalogue's copy
+    // count was reduced while this copy was out, which the CHECK constraint
+    // would otherwise refuse.
+    await client.query(
+      `UPDATE books
+          SET available_copies = LEAST(available_copies + 1, total_copies)
+        WHERE id = $1`,
+      [loan.book_id],
+    );
+
+    await auditRepository.record(
+      {
+        userId: actor.id,
+        action: 'loan.return',
+        entity: 'loan',
+        entityId: loanId,
+        details: { bookId: loan.book_id, daysOverdue, fineCents, byLibrarian: actor.id !== loan.user_id },
+      },
+      client,
+    );
+
+    return {
+      loan: await loanRepository.findById(loanId, client),
+      daysOverdue,
+    };
+  });
+
+  res.status(200).json({
+    loan: result.loan,
+    daysOverdue: result.daysOverdue,
+    fine: formatFine(result.loan.fineCents),
+  });
+}
+
+/** Cents to a display string, so the frontend never does currency arithmetic. */
+function formatFine(cents) {
+  return {
+    cents,
+    formatted: `$${(cents / 100).toFixed(2)}`,
+  };
+}
+
+module.exports = { borrow, returnLoan, formatFine };

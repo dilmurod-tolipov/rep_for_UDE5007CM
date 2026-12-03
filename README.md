@@ -15,7 +15,7 @@ for how the system evolved.
 | Express server and project structure | in place |
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
-| REST API | catalogue and categories done; loans next |
+| REST API | catalogue, categories and borrowing done; loan history next |
 | Responsive Bootstrap frontend | planned |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
@@ -350,6 +350,54 @@ the way, so the librarian knows to move them rather than reading a foreign-key e
 The count and the delete run in one transaction with the row locked, so a book cannot
 be filed under the category in between.
 
+### Borrowing and returning
+
+| Method | Path | Access | Success |
+| --- | --- | --- | --- |
+| `POST` | `/api/loans` | any signed-in user | `201` — the loan, plus the current policy |
+| `PATCH` | `/api/loans/:id/return` | the borrower, or any librarian | `200` — the closed loan, days overdue and the fine |
+
+```http
+POST /api/loans
+Authorization: Bearer <token>
+
+{ "bookId": 7 }
+```
+
+**Who borrows comes from the token, never the body.** A request containing `userId`
+is rejected with `422` rather than ignored, because accepting it would let a member
+create a loan in someone else's name.
+
+Borrowing is refused with `409` when any of the lending rules fails, each with its own
+message: the member already holds that title, every copy is out, the member is at the
+limit of five open loans, or the member has something overdue. Returning is refused
+with `409` if the loan is already closed, and with `403` if it belongs to someone else
+— though a librarian may return any loan, because books come back over the desk.
+
+**Both operations are single transactions,** because two tables change together: a
+loan row appears and the book loses an available copy. Half of that would leave the
+catalogue lying about its shelves.
+
+The book row is locked with `SELECT ... FOR UPDATE` before availability is read, which
+is what stops the classic lost update — two members both seeing the last copy as free
+and both borrowing it. This is tested directly: two simultaneous requests for a
+single-copy title produce exactly one `201` and one `409`, leaving
+`available_copies = 0` with one open loan. The partial unique index
+`loans_one_open_per_user_book` is the database-level guarantee behind the "already on
+loan" check, for the case where one member fires two requests at once.
+
+**Fines are calculated in whole days and stored in cents.** Part of a day does not
+count, so a book four hours late is not a day late, and the amount a member is quoted
+is the amount they are charged. Cents rather than decimal currency because binary
+floating point cannot represent `0.1 + 0.2` exactly, and money that is a cent out is a
+bug a library would notice. The fine is written onto the loan when it closes, so the
+amount charged stays on record even if policy later changes, and it is capped
+(`FINE_CAP_CENTS`) so an abandoned book cannot accrue an unbounded debt.
+
+Lending rules live in [`src/services/loan-policy.js`](src/services/loan-policy.js)
+rather than in the controller: they are library policy, not request handling, and
+another library would set them differently.
+
 ### Authorisation
 
 `requireAuth` rejects a request without a valid token; `requireRole('librarian')`
@@ -374,6 +422,10 @@ to version control. See [`.env.example`](.env.example) for the full list.
 | `JWT_SECRET` | Signing key for authentication tokens |
 | `JWT_EXPIRES_IN` | Token lifetime, e.g. `2h` (default `2h`) |
 | `CORS_ORIGINS` | Comma separated list of allowed browser origins |
+| `LOAN_PERIOD_DAYS` | Days a loan runs before it is due (default 14) |
+| `MAX_ACTIVE_LOANS` | Open loans one member may hold (default 5) |
+| `FINE_PER_DAY_CENTS` | Fine per whole day overdue (default 25) |
+| `FINE_CAP_CENTS` | Maximum fine for one loan (default 2000) |
 | `RATE_LIMIT_WINDOW_MINUTES` | Rate limit window (default 15) |
 | `RATE_LIMIT_API_MAX` | Requests per window per IP across the API (default 300) |
 | `RATE_LIMIT_AUTH_MAX` | Failed sign-in attempts per window per IP (default 10) |

@@ -10,6 +10,7 @@ const { securityHeaders, crossOrigin } = require('./middleware/security');
 const authRouter = require('./routes/auth');
 const booksRouter = require('./routes/books');
 const categoriesRouter = require('./routes/categories');
+const loansRouter = require('./routes/loans');
 const healthRouter = require('./routes/health');
 
 const app = express();
@@ -53,6 +54,7 @@ app.use('/api', healthRouter);
 app.use('/api', authRouter);
 app.use('/api', booksRouter);
 app.use('/api', categoriesRouter);
+app.use('/api', loansRouter);
 
 // Unmatched API route, then the single error-to-response boundary. Both must be
 // registered after every route.

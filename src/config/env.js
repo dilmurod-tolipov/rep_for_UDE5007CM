@@ -78,6 +78,14 @@ const config = {
   // Name of the httpOnly cookie carrying the token.
   authCookieName: 'lms_token',
 
+  // Borrowing rules. Kept in configuration rather than scattered through the
+  // code, because they are library policy and a different library would set
+  // them differently.
+  loanPeriodDays: Number.parseInt(process.env.LOAN_PERIOD_DAYS, 10) || 14,
+  maxActiveLoans: Number.parseInt(process.env.MAX_ACTIVE_LOANS, 10) || 5,
+  finePerDayCents: Number.parseInt(process.env.FINE_PER_DAY_CENTS, 10) || 25,
+  fineCapCents: Number.parseInt(process.env.FINE_CAP_CENTS, 10) || 2000,
+
   // bcrypt cost factor. 12 means 2^12 key-expansion rounds, roughly a quarter
   // of a second per hash, which is cheap for a login and expensive for anyone
   // attempting an offline brute-force against a stolen database.
