@@ -15,7 +15,7 @@ for how the system evolved.
 | Express server and project structure | in place |
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
-| REST API | catalogue CRUD done; categories and loans next |
+| REST API | catalogue and categories done; loans next |
 | Responsive Bootstrap frontend | planned |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
@@ -326,6 +326,29 @@ rather than surfacing a foreign-key error.
 Every create, update and delete writes an entry to `audit_log` with the acting
 librarian, the entity and a small JSON summary. Audit failures are logged but never
 abort the action they describe.
+
+### Categories
+
+| Method | Path | Access | Success |
+| --- | --- | --- | --- |
+| `GET` | `/api/categories` | public | `200` — each category with its `bookCount` |
+| `GET` | `/api/categories/:id` | public | `200` |
+| `POST` | `/api/categories` | librarian | `201` |
+| `PUT` | `/api/categories/:id` | librarian | `200` |
+| `DELETE` | `/api/categories/:id` | librarian | `204` |
+
+Reading is public because the catalogue filter needs the sections before a visitor
+signs in. Names are unique case-insensitively — `Fiction` and `fiction` are the same
+section — and a clash returns `409` naming the existing category rather than a raw
+constraint error. On update the check ignores the row being edited, so saving a
+category without renaming it is not a conflict with itself.
+
+**A category holding books cannot be deleted.** Every book must belong to a section,
+and `books.category_id` is `ON DELETE RESTRICT`, so the database would refuse it in
+any case. The endpoint counts first and answers `409` saying how many books stand in
+the way, so the librarian knows to move them rather than reading a foreign-key error.
+The count and the delete run in one transaction with the row locked, so a book cannot
+be filed under the category in between.
 
 ### Authorisation
 
