@@ -59,6 +59,33 @@ const requireAuth = asyncHandler(async (req, res, next) => {
 });
 
 /**
+ * Attaches req.user when the request carries a valid token, and simply
+ * continues when it does not.
+ *
+ * For endpoints that answer differently for a signed-in visitor but are not
+ * restricted to one. An invalid or expired token is treated as no token at
+ * all, so a stale cookie cannot break a public page.
+ */
+const optionalAuth = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const claims = tokenService.verify(token);
+    const user = await userRepository.findById(claims.userId);
+    if (user && user.is_active) req.user = user;
+  } catch {
+    // Ignored on purpose: this route is open to visitors.
+  }
+
+  next();
+});
+
+/**
  * Restricts a route to the given roles. Must be placed after requireAuth.
  *
  * 401 means "not signed in", 403 means "signed in but not allowed" - the
@@ -83,4 +110,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { requireAuth, requireRole, readToken };
+module.exports = { requireAuth, optionalAuth, requireRole, readToken };

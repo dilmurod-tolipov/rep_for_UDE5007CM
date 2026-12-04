@@ -10,20 +10,28 @@ const AppError = require('../utils/app-error');
  * HTTP security headers.
  *
  * The Content-Security-Policy is written for this application specifically
- * rather than left at helmet's default, because the frontend loads Bootstrap's
- * CSS and JavaScript from jsDelivr and book cover images from Open Library. A
- * policy that lists exactly those sources means an injected <script> pointing
- * anywhere else is refused by the browser, which is a second line of defence
- * behind output escaping.
+ * rather than left at helmet's default. Scripts and styles come only from this
+ * origin, because Bootstrap is served from the installed package instead of a
+ * CDN; the single third-party source is Open Library, for book cover images.
+ * An injected <script> pointing anywhere else is refused by the browser, which
+ * is a second line of defence behind escaping output.
  */
 const securityHeaders = helmet({
   contentSecurityPolicy: {
     useDefaults: true,
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", 'https://cdn.jsdelivr.net'],
-      styleSrc: ["'self'", 'https://cdn.jsdelivr.net'],
-      fontSrc: ["'self'", 'https://cdn.jsdelivr.net', 'data:'],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      // Bootstrap's JavaScript positions dropdowns, modals and offcanvas
+      // panels by writing to an element's style attribute, which style-src
+      // governs through style-src-attr. Allowing inline style *attributes*
+      // keeps those components working while style-src itself stays strict:
+      // no <style> block and no stylesheet from an unlisted origin is
+      // accepted. script-src, which is what an injected payload actually
+      // needs, is untouched.
+      styleSrcAttr: ["'unsafe-inline'"],
+      fontSrc: ["'self'", 'data:'],
       imgSrc: ["'self'", 'data:', 'https://covers.openlibrary.org'],
       connectSrc: ["'self'"],
       mediaSrc: ["'self'"],

@@ -49,6 +49,18 @@ app.use(cookieParser());
 // Static frontend.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// Bootstrap is served from the installed package rather than from a CDN, so
+// the application depends on no third-party origin at runtime: the
+// Content-Security-Policy can stay at 'self', the pages work offline during
+// development, and a CDN outage or a tampered CDN file cannot affect it.
+app.use(
+  '/vendor/bootstrap',
+  express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap', 'dist'), {
+    immutable: true,
+    maxAge: '30d',
+  }),
+);
+
 // REST API.
 app.use('/api', healthRouter);
 app.use('/api', authRouter);
@@ -59,6 +71,18 @@ app.use('/api', loansRouter);
 // Unmatched API route, then the single error-to-response boundary. Both must be
 // registered after every route.
 app.use('/api', notFoundHandler);
+
+// A browser asking for a page that does not exist gets the styled 404 page
+// rather than Express's default plain-text response. Anything that is not a
+// page request still falls through to the generic handler.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || !req.accepts('html')) {
+    next();
+    return;
+  }
+
+  res.status(404).sendFile(path.join(__dirname, '..', 'public', '404.html'));
+});
 app.use(errorHandler);
 
 module.exports = app;

@@ -3,10 +3,222 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Library Management System</title>
+    <title>City Library — borrow, return, keep track</title>
+    <meta
+      name="description"
+      content="Search the catalogue, borrow up to five titles at a time and keep track of what is due back."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/styles.css" rel="stylesheet" />
   </head>
   <body>
-    <h1>Library Management System</h1>
-    <p>The interface is under construction. The API is available under <code>/api</code>.</p>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
+            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span>City Library</span>
+          </a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#primary-navigation"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Show navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="primary-navigation">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
+              <li class="nav-item d-none" data-auth="member librarian">
+                <a class="nav-link" href="/my-loans.html">My loans</a>
+              </li>
+              <li class="nav-item d-none" data-auth="librarian">
+                <a class="nav-link" href="/staff.html">Staff</a>
+              </li>
+            </ul>
+
+            <div class="d-flex flex-column flex-lg-row gap-2 align-items-lg-center">
+              <div class="d-none" data-auth="guest">
+                <a class="btn btn-outline-accent btn-sm" href="/login.html">Sign in</a>
+                <a class="btn btn-accent btn-sm" href="/register.html">Join the library</a>
+              </div>
+
+              <!-- The responsive display class sits on an inner element: on the
+                   same element as d-none, a d-lg-* class wins at that breakpoint
+                   and would reveal the block to signed-out visitors. -->
+              <div class="d-none" data-auth="user">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-end small">
+                    <span class="fw-semibold d-block" data-user-name></span>
+                    <span class="text-secondary" data-user-role></span>
+                  </span>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" data-action="sign-out">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="lms-hero py-5">
+        <div class="container">
+          <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+              <p class="text-uppercase small fw-semibold text-secondary mb-2">
+                Open to members since 1998
+              </p>
+              <h1 class="lms-hero-title display-5 mb-3">
+                Find a book, borrow it, bring it back.
+              </h1>
+              <p class="lead mb-4">
+                Search the whole catalogue, see at a glance what is on the shelf, and keep
+                track of what you have out and when it is due. Members may borrow up to
+                five titles at a time for fourteen days.
+              </p>
+
+              <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-accent btn-lg" href="/catalogue.html">Browse the catalogue</a>
+                <span class="d-none" data-auth="guest">
+                  <a class="btn btn-outline-accent btn-lg" href="/register.html">
+                    Join the library
+                  </a>
+                </span>
+                <span class="d-none" data-auth="member librarian">
+                  <a class="btn btn-outline-accent btn-lg" href="/my-loans.html">See my loans</a>
+                </span>
+              </div>
+            </div>
+
+            <div class="col-lg-5">
+              <div class="lms-card p-4">
+                <h2 class="h6 text-uppercase text-secondary mb-3">The collection today</h2>
+
+                <div class="row g-3" id="stats">
+                  <div class="col-6">
+                    <p class="lms-stat-value mb-1" data-stat="books">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    </p>
+                    <p class="lms-stat-label mb-0">Titles catalogued</p>
+                  </div>
+                  <div class="col-6">
+                    <p class="lms-stat-value mb-1" data-stat="available">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    </p>
+                    <p class="lms-stat-label mb-0">On the shelf now</p>
+                  </div>
+                  <div class="col-6">
+                    <p class="lms-stat-value mb-1" data-stat="categories">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    </p>
+                    <p class="lms-stat-label mb-0">Sections</p>
+                  </div>
+                  <div class="col-6">
+                    <p class="lms-stat-value mb-1" data-stat="loanDays">14</p>
+                    <p class="lms-stat-label mb-0">Days per loan</p>
+                  </div>
+                </div>
+
+                <div id="stats-message" class="mt-3" aria-live="polite"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="py-5">
+        <div class="container">
+          <h2 class="h3 mb-4">How borrowing works</h2>
+
+          <ol class="row g-4 list-unstyled mb-0">
+            <li class="col-md-4">
+              <div class="lms-card h-100 p-4">
+                <span class="lms-step-number mb-3" aria-hidden="true">1</span>
+                <h3 class="h5">Join once</h3>
+                <p class="mb-0 text-secondary">
+                  Register with your name, email address and a password. Membership is free
+                  and takes a minute.
+                </p>
+              </div>
+            </li>
+            <li class="col-md-4">
+              <div class="lms-card h-100 p-4">
+                <span class="lms-step-number mb-3" aria-hidden="true">2</span>
+                <h3 class="h5">Search and borrow</h3>
+                <p class="mb-0 text-secondary">
+                  Search by title, author or ISBN, filter by section, and borrow any title
+                  that still has a copy free.
+                </p>
+              </div>
+            </li>
+            <li class="col-md-4">
+              <div class="lms-card h-100 p-4">
+                <span class="lms-step-number mb-3" aria-hidden="true">3</span>
+                <h3 class="h5">Return within fourteen days</h3>
+                <p class="mb-0 text-secondary">
+                  Your loans page shows what is due and when. Late returns cost 25c a day,
+                  capped at $20 per book.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="pb-5">
+        <div class="container">
+          <div class="lms-card p-4 p-md-5">
+            <div class="row align-items-center g-4">
+              <div class="col-md-8">
+                <h2 class="h4 mb-2">Library staff</h2>
+                <p class="mb-0 text-secondary">
+                  Librarians manage the catalogue and sections, see every loan in the
+                  library, and work through the overdue list from the staff area.
+                </p>
+              </div>
+              <div class="col-md-4 text-md-end">
+                <span class="d-none" data-auth="guest">
+                  <a class="btn btn-outline-accent" href="/login.html">Staff sign in</a>
+                </span>
+                <span class="d-none" data-auth="librarian">
+                  <a class="btn btn-accent" href="/staff.html">Open the staff area</a>
+                </span>
+                <span class="d-none text-secondary small" data-auth="member">
+                  You are signed in as a member.
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lms-footer py-4">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <p class="mb-0">
+          City Library &middot; &copy; <span data-current-year>2026</span>
+        </p>
+        <p class="mb-0">
+          A coursework project for UDE5007CM Web Development.
+        </p>
+      </div>
+    </footer>
+
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/home.js"></script>
   </body>
 </html>

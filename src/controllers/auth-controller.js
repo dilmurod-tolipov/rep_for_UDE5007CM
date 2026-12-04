@@ -125,6 +125,22 @@ async function me(req, res) {
   res.status(200).json({ user: toPublicUser(req.user) });
 }
 
+/**
+ * GET /api/auth/session
+ *
+ * The same answer as /api/auth/me, but public and always 200: { user } for a
+ * signed-in visitor, { user: null } for everyone else.
+ *
+ * It exists because the frontend cannot read the httpOnly cookie and must ask
+ * the server on every page load. Asking the protected endpoint would make a
+ * 401 the normal case for a visitor, filling browser consoles and server logs
+ * with errors that are not errors. /api/auth/me stays strictly protected for
+ * API clients, which is the behaviour the report documents.
+ */
+async function session(req, res) {
+  res.status(200).json({ user: req.user ? toPublicUser(req.user) : null });
+}
+
 /** Maps a database row to the camelCase shape the API exposes. */
 function toPublicUser(row) {
   return {
@@ -136,4 +152,4 @@ function toPublicUser(row) {
   };
 }
 
-module.exports = { register, login, logout, me, toPublicUser };
+module.exports = { register, login, logout, me, session, toPublicUser };

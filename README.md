@@ -16,7 +16,7 @@ for how the system evolved.
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
 | REST API (books, categories, loans) | in place |
-| Responsive Bootstrap frontend | planned |
+| Responsive Bootstrap frontend | shell and landing page in place |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
 | Cloud deployment | planned |
@@ -93,11 +93,51 @@ Self-registration always creates a `member`. The `role` column is set by the ser
 and is never read from the request body, so a client cannot grant itself librarian
 rights by adding a field to the JSON it posts.
 
+### Frontend
+
+Served as static files by the same Express process, so the browser treats API calls
+as same-origin and no CORS exchange takes place.
+
+```
+public/
+  index.html        landing page
+  404.html          styled not-found page, served with a real 404 status
+  forbidden.html    shown when a member opens a staff-only page
+  css/styles.css    design tokens and the few components Bootstrap lacks
+  js/api.js         one fetch wrapper: query strings, JSON, typed ApiError
+  js/session.js     who is signed in, and what the page shows because of it
+  js/layout.js      navigation state, alerts, skeletons, busy buttons
+  js/home.js        landing page figures
+```
+
+**Bootstrap is served from the installed package**, not a CDN: `/vendor/bootstrap`
+maps to `node_modules/bootstrap/dist`. The application therefore depends on no
+third-party origin at runtime, the CSP keeps `script-src` and `style-src` at `'self'`,
+the pages work offline in development, and a CDN outage or a tampered CDN file cannot
+affect the deployed site.
+
+**The session is read from the server, never from the cookie.** The authentication
+cookie is httpOnly, so page scripts cannot read it — which is exactly why it resists
+script injection. On load each page calls `GET /api/auth/session`, a public endpoint
+that answers `200` with `{ user: null }` for a visitor. The strict `GET /api/auth/me`
+remains for API clients; using it for the page probe would make `401` the normal
+response to an ordinary signed-out visit and fill consoles and server logs with errors
+that are not errors.
+
+Elements declare their audience in markup — `data-auth="guest"`, `"user"`, `"member"`,
+`"librarian"` — and start hidden, so the correct version is revealed once rather than
+flashing the wrong one while the session loads.
+
+Two details that keep the pages honest: text from the API is written with
+`textContent` and never `innerHTML`, so a book title or member name cannot inject
+markup; and money is formatted from the cents the API sends, so the browser never does
+currency arithmetic.
+
 ### Server-level protections
 
 | Measure | Implementation | What it stops |
 | --- | --- | --- |
-| Security headers | `helmet` with an application-specific CSP | `default-src 'self'` with Bootstrap on jsDelivr and covers on Open Library explicitly listed, so an injected script pointing anywhere else is refused by the browser. Also `nosniff`, `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'none'`, `object-src 'none'`, `Referrer-Policy: same-origin` |
+| Security headers | `helmet` with an application-specific CSP | `script-src` and `style-src` are `'self'` only, with Open Library listed for cover images; an injected script pointing anywhere else is refused by the browser. Also `nosniff`, `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'none'`, `object-src 'none'`, `Referrer-Policy: same-origin`. `style-src-attr` allows inline style *attributes*, because Bootstrap's JavaScript positions dropdowns and modals by writing to them; `style-src` itself stays strict, and `script-src` — what an injected payload actually needs — is untouched |
 | HSTS | `Strict-Transport-Security`, two years, production only | Downgrade to plain HTTP after the first visit. Not sent in development, where there is no TLS |
 | CORS | explicit origin allow-list, `credentials: true` | Any site making authenticated cross-origin calls. `credentials: true` is incompatible with `*`, which is the point: the origin is echoed only when it is on the list, otherwise the request is refused with 403 |
 | Rate limiting | `express-rate-limit`, two tiers per IP | Brute-force password guessing (10 failed sign-ins per 15 minutes) and general flooding (300 requests per 15 minutes). Successful sign-ins are not counted, and the limiter runs *before* body parsing so a rejected request never costs a bcrypt hash |
