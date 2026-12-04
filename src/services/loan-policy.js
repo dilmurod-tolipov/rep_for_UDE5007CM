@@ -59,6 +59,19 @@ function fineCents(dueAt, at = new Date()) {
   return Math.min(days * config.finePerDayCents, config.fineCapCents);
 }
 
+/**
+ * The per-day rate and the cap, for the one place that has to express the same
+ * calculation in SQL: summing what is accruing across many loans. Exposing
+ * them here keeps a single source for the numbers.
+ */
+function ratePerDayCents() {
+  return config.finePerDayCents;
+}
+
+function capCents() {
+  return config.fineCapCents;
+}
+
 /** The policy as the API reports it, so the frontend can explain the rules. */
 function describe() {
   return {
@@ -69,4 +82,4 @@ function describe() {
   };
 }
 
-module.exports = { dueDate, daysOverdue, fineCents, describe, MS_PER_DAY };
+module.exports = { dueDate, daysOverdue, fineCents, ratePerDayCents, capCents, describe, MS_PER_DAY };

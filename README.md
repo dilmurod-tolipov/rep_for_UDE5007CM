@@ -15,7 +15,7 @@ for how the system evolved.
 | Express server and project structure | in place |
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
-| REST API | catalogue, categories and borrowing done; loan history next |
+| REST API (books, categories, loans) | in place |
 | Responsive Bootstrap frontend | planned |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
@@ -397,6 +397,38 @@ amount charged stays on record even if policy later changes, and it is capped
 Lending rules live in [`src/services/loan-policy.js`](src/services/loan-policy.js)
 rather than in the controller: they are library policy, not request handling, and
 another library would set them differently.
+
+### Loan history and overdue reporting
+
+| Method | Path | Access | Returns |
+| --- | --- | --- | --- |
+| `GET` | `/api/loans/my` | any signed-in user | that member's loans, with a summary |
+| `GET` | `/api/loans` | librarian | every loan in the library, with filters |
+| `GET` | `/api/loans/:id` | the borrower, or any librarian | one loan |
+
+Shared query parameters: `status` (`open`, `returned`, `overdue`, `all`), `sort`
+(`borrowed`, `due`, `returned`, `title`, `member`), `order`, `page`, `pageSize`. The
+staff view adds `userId`, `bookId` and `q`, a free-text search over member name,
+email and book title.
+
+`/api/loans/my` takes the member id from the token and never from a parameter, so one
+member cannot read another's history by editing a URL. `/api/loans/:id` enforces the
+same rule per record: a member gets `403` on someone else's loan, a librarian gets it.
+
+**Overdue status and accruing fines are derived at read time, not stored.** A loan
+becomes overdue because the clock moved, not because anything wrote to the row, so
+every loan carries `isOverdue`, `daysOverdue` and `accruingFineCents` — what would be
+owed if the book came back now. Once a loan is closed, `fineCents` is what was
+actually charged, `daysOverdue` is measured to the date it came back rather than to
+today, and `accruingFineCents` simply mirrors the recorded fine.
+
+Each response also includes a summary (open, overdue and returned counts, fines
+charged and fines still accruing) plus the current `policy`, so a dashboard needs one
+request rather than several and can explain the rules it is applying. The accruing
+total is summed in SQL using the same per-day rate and cap as
+[`loan-policy.js`](src/services/loan-policy.js), rather than fetching every overdue
+loan to add up a number in JavaScript — the numbers come from one place, and the test
+suite asserts that both expressions agree.
 
 ### Authorisation
 

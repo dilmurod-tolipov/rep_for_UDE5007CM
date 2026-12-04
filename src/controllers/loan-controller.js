@@ -177,4 +177,112 @@ function formatFine(cents) {
   };
 }
 
-module.exports = { borrow, returnLoan, formatFine };
+/**
+ * GET /api/loans/my   (any signed-in user)
+ *
+ * The signed-in member's borrowing history, newest first, with a summary for
+ * their dashboard. The member id comes from the token, so one member cannot
+ * read another's history by changing a parameter.
+ *
+ *   status    open | returned | overdue | all   (default all)
+ *   sort      borrowed | due | returned | title | member
+ *   order     asc | desc                        (default desc)
+ *   page, pageSize
+ */
+async function listMine(req, res) {
+  const page = req.query.page || 1;
+  const pageSize = req.query.pageSize || 10;
+
+  const [{ loans, total }, summary] = await Promise.all([
+    loanRepository.search({
+      userId: req.user.id,
+      status: req.query.status,
+      sort: req.query.sort,
+      order: req.query.order,
+      page,
+      pageSize,
+    }),
+    loanRepository.summary(req.user.id),
+  ]);
+
+  res.status(200).json({
+    loans,
+    summary: withFormattedTotals(summary),
+    pagination: paginate(page, pageSize, total),
+    policy: loanPolicy.describe(),
+  });
+}
+
+/**
+ * GET /api/loans   (librarian only)
+ *
+ * Every loan in the library, for the staff dashboard and the overdue report.
+ * Adds filters a member's own view does not need: by member, by title, and a
+ * free-text search over member name, email and book title.
+ */
+async function listAll(req, res) {
+  const page = req.query.page || 1;
+  const pageSize = req.query.pageSize || 10;
+
+  const [{ loans, total }, summary] = await Promise.all([
+    loanRepository.search({
+      userId: req.query.userId,
+      bookId: req.query.bookId,
+      status: req.query.status,
+      search: req.query.q,
+      sort: req.query.sort,
+      order: req.query.order,
+      page,
+      pageSize,
+    }),
+    loanRepository.summary(req.query.userId),
+  ]);
+
+  res.status(200).json({
+    loans,
+    summary: withFormattedTotals(summary),
+    pagination: paginate(page, pageSize, total),
+    policy: loanPolicy.describe(),
+  });
+}
+
+/**
+ * GET /api/loans/:id
+ *
+ * One loan. A member may read their own; a librarian may read any.
+ */
+async function getById(req, res) {
+  const loan = await loanRepository.findById(req.params.id);
+
+  if (!loan) {
+    throw AppError.notFound('No loan was found with that id.');
+  }
+
+  if (loan.member.id !== req.user.id && req.user.role !== 'librarian') {
+    throw AppError.forbidden('You can only view your own loans.');
+  }
+
+  res.status(200).json({ loan, policy: loanPolicy.describe() });
+}
+
+/** Adds display strings to the money in a summary. */
+function withFormattedTotals(summary) {
+  return {
+    ...summary,
+    finesCharged: formatFine(summary.finesChargedCents),
+    finesAccruing: formatFine(summary.finesAccruingCents),
+  };
+}
+
+function paginate(page, pageSize, total) {
+  return {
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    hasNext: page * pageSize < total,
+    hasPrevious: page > 1,
+  };
+}
+
+module.exports = { borrow, returnLoan, listMine, listAll, getById, formatFine };
