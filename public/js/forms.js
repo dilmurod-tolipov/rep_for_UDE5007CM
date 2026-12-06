@@ -69,6 +69,19 @@ export const validators = {
   },
 };
 
+/**
+ * The message element belonging to one field.
+ *
+ * The search is scoped to the field's own form rather than the whole
+ * document, because two forms on one page may legitimately share a field
+ * name: the staff page has a `description` on both the book form and the
+ * section form. Searching the document would put every message in the first
+ * of them.
+ */
+function findFeedback(input) {
+  return (input.form ?? document).querySelector(`[data-error-for="${input.name}"]`);
+}
+
 /** Marks one field as invalid and shows the message beneath it. */
 export function setFieldError(input, message) {
   if (!input) return;
@@ -76,7 +89,7 @@ export function setFieldError(input, message) {
   input.classList.add('is-invalid');
   input.setAttribute('aria-invalid', 'true');
 
-  const feedback = document.querySelector(`[data-error-for="${input.name}"]`);
+  const feedback = findFeedback(input);
 
   if (feedback) {
     feedback.textContent = message;
@@ -95,7 +108,7 @@ export function clearFieldError(input) {
   input.classList.remove('is-invalid');
   input.removeAttribute('aria-invalid');
 
-  const feedback = document.querySelector(`[data-error-for="${input.name}"]`);
+  const feedback = findFeedback(input);
 
   if (feedback) {
     feedback.textContent = '';

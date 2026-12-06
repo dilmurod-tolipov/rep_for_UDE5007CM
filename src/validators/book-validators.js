@@ -107,8 +107,11 @@ const bookBodyRules = [
     .withMessage('The publication year must be between 1450 and 2100.')
     .toInt(),
 
+  // 'null' rather than 'falsy': zero is a legitimate number of copies, and
+  // the delete endpoint explicitly advises setting a withdrawn title to zero
+  // rather than removing it. Treating 0 as absent would make that impossible.
   body('totalCopies')
-    .exists({ values: 'falsy' })
+    .exists({ values: 'null' })
     .withMessage('The number of copies is required.')
     .bail()
     .isInt({ min: 0, max: 1000 })

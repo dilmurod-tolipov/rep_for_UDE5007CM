@@ -103,6 +103,7 @@ public/
   index.html        landing page
   catalogue.html    search, filter and browse the collection
   my-loans.html     a member's own loans, returns and history
+  staff.html        the librarian's desk: loans, catalogue and sections
   login.html        sign in
   register.html     join the library
   404.html          styled not-found page, served with a real 404 status
@@ -115,6 +116,7 @@ public/
   js/home.js        landing page figures
   js/catalogue.js   catalogue search, filters, pagination, details and borrowing
   js/my-loans.js    a member's loans, returns, fines and history
+  js/staff.js       librarian desk: loan list, book CRUD, section management
   js/login.js       sign-in page
   js/register.js    registration page
 ```
@@ -223,6 +225,45 @@ already worked out in cents, the loan period it applied, and the fine it
 recorded on return; the page formats and reads them out. A return refreshes
 the whole page rather than patching the list, because one return changes both
 lists and every figure in the summary at once.
+
+#### The staff desk
+
+`staff.html` puts three jobs on one page, as three tabs: every loan on the
+system, the catalogue, and the sections titles are filed under. They belong
+together because they are one job in practice — a librarian taking a book back
+also wants to see whether that title needs more copies, and nothing can be
+catalogued without a section to file it under. Separate pages would mean three
+round trips for one piece of desk work, and the four figures above the tabs
+would have to be fetched three times.
+
+Those figures cost no extra request. The loan summary arrives alongside the
+loan list, and the catalogue total alongside the books, so the page reads them
+off responses it needs anyway. The titles figure is only updated from an
+*unfiltered* listing: a headline that quietly became "titles matching this
+search" would be worse than no headline at all.
+
+**The page is guarded twice, and only one of the guards is real.**
+`requireUser({ role: 'librarian' })` sends a member to `forbidden.html` before
+anything loads, which is a courtesy — a static file cannot keep a secret. The
+authorisation that counts is server-side: every write here is behind
+`requireAuth` plus `requireRole('librarian')`, so a member calling
+`POST /api/books` directly is refused with `403` whatever the browser has
+decided to display. Both halves were tested: the member is redirected, *and*
+the member's direct `POST /api/books` and `GET /api/loans` are refused.
+
+Nothing on this page second-guesses a rule. Whether a title can be deleted
+(never borrowed), whether a section can be removed (no books filed under it),
+and how far a copy count may be reduced (not below the copies members are
+holding) are all decisions the API makes, and each refusal arrives as a `409`
+carrying its own explanation. The page shows that wording as a warning rather
+than pre-empting it with a guess that could disagree. The one place the browser
+repeats an API rule is the shape of an ISBN, purely so a typo is caught without
+a round trip; the server still decides.
+
+One habit worth naming: the copy count on an edit says what the floor is —
+*"1 copy is on loan, so the total cannot go below 1"* — before the librarian
+types a number the server would refuse. Stating a constraint is not the same
+as enforcing it in the browser.
 
 Two details that keep the pages honest: text from the API is written with
 `textContent` and never `innerHTML`, so a book title or member name cannot inject
@@ -447,7 +488,9 @@ says should fail loudly. A new title starts with every copy on the shelf, and ch
 `totalCopies` moves `availableCopies` by the same amount, so copies already on loan
 stay accounted for: adding two copies makes two more borrowable; removing one takes it
 off the shelf rather than recalling it from a reader. Reducing the total below the
-number currently on loan is refused with `409`.
+number currently on loan is refused with `409`. Zero is a legitimate total — a title
+withdrawn from circulation keeps its borrowing history and simply has no copies — so
+the validator tests for a *missing* value rather than a falsy one.
 
 The update runs in a transaction that locks the row with `SELECT ... FOR UPDATE`
 first, because the new availability is computed from the current values — without the

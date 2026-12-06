@@ -286,6 +286,56 @@ textarea:focus-visible,
   border-bottom-color: var(--lms-border);
 }
 
+/* --- Staff desk ----------------------------------------------------------- */
+
+/* The tabs read as part of the page rather than as a browser widget: paper
+   for the chosen one, nothing but a tint for the rest. */
+.nav-tabs {
+  border-bottom-color: var(--lms-border);
+}
+
+.nav-tabs .nav-link {
+  color: var(--lms-muted);
+  border: 1px solid transparent;
+  font-weight: 500;
+}
+
+.nav-tabs .nav-link:hover {
+  color: var(--lms-accent-dark);
+  border-color: transparent transparent var(--lms-border);
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--lms-accent-dark);
+  background-color: var(--lms-surface);
+  border-color: var(--lms-border) var(--lms-border) var(--lms-surface);
+}
+
+/* Staff tables carry six or seven columns, which no phone can show at once.
+   Below the point where they stop fitting, the table keeps its width and the
+   card scrolls sideways; squeezing instead would break every title into a
+   column of single words. */
+@media (max-width: 991.98px) {
+  .lms-table-wide > table {
+    min-width: 46rem;
+  }
+}
+
+/* An overdue loan is the row a librarian is looking for, so it is tinted as
+   well as badged: colour alone would leave it unmarked for a reader who
+   cannot see it, and the badge alone would leave it hard to find in a long
+   table. */
+/* Specific enough to beat the transparent cell background set above, which
+   is why the full selector is spelled out rather than reaching for
+   !important. */
+.table > tbody > tr.lms-row-overdue > * {
+  background-color: #fdf3f1;
+}
+
+.lms-row-overdue > th:first-child {
+  box-shadow: inset 4px 0 0 var(--lms-danger);
+}
+
 /* --- Forms ---------------------------------------------------------------- */
 
 /* Live password requirements. Unmet rules stay readable rather than being

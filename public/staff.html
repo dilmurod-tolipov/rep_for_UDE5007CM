@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staff desk — City Library</title>
+    <meta name="description" content="Library staff tools: the catalogue, its sections, and every loan on the system." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/styles.css" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
+            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span>City Library</span>
+          </a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#primary-navigation"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Show navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="primary-navigation">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
+              <li class="nav-item d-none" data-auth="member librarian">
+                <a class="nav-link" href="/my-loans.html">My loans</a>
+              </li>
+              <li class="nav-item d-none" data-auth="librarian">
+                <a class="nav-link" href="/staff.html">Staff</a>
+              </li>
+            </ul>
+
+            <div class="d-flex flex-column flex-lg-row gap-2 align-items-lg-center">
+              <div class="d-none" data-auth="guest">
+                <a class="btn btn-outline-accent btn-sm" href="/login.html">Sign in</a>
+                <a class="btn btn-accent btn-sm" href="/register.html">Join the library</a>
+              </div>
+
+              <!-- The responsive display class sits on an inner element: on the
+                   same element as d-none, a d-lg-* class wins at that breakpoint
+                   and would reveal the block to signed-out visitors. -->
+              <div class="d-none" data-auth="user">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-end small">
+                    <span class="fw-semibold d-block" data-user-name></span>
+                    <span class="text-secondary" data-user-role></span>
+                  </span>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" data-action="sign-out">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main" class="py-5">
+      <div class="container">
+        <div class="row align-items-end g-3 mb-4">
+          <div class="col-lg-8">
+            <h1 class="h2 mb-2">Staff desk</h1>
+            <p class="text-secondary mb-0" id="staff-intro">Loading the library&rsquo;s figures&hellip;</p>
+          </div>
+          <div class="col-lg-4 text-lg-end">
+            <button class="btn btn-accent" type="button" id="add-book">Add a title</button>
+          </div>
+        </div>
+
+        <div id="staff-message"></div>
+
+        <!-- Figures ---------------------------------------------------- -->
+        <section class="mb-4" aria-labelledby="stats-heading">
+          <h2 class="visually-hidden" id="stats-heading">Library at a glance</h2>
+
+          <div class="row g-3">
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-stat="titles">&mdash;</p>
+                <p class="lms-stat-label mb-0">Titles catalogued</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-stat="open">&mdash;</p>
+                <p class="lms-stat-label mb-0">Out on loan</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-stat="overdue">&mdash;</p>
+                <p class="lms-stat-label mb-0">Overdue</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-stat="charged">&mdash;</p>
+                <p class="lms-stat-label mb-0">Fines charged to date</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabs ------------------------------------------------------- -->
+        <ul class="nav nav-tabs mb-4" id="staff-tabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link active"
+              id="loans-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#loans-panel"
+              type="button"
+              role="tab"
+              aria-controls="loans-panel"
+              aria-selected="true"
+            >
+              Loans
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="books-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#books-panel"
+              type="button"
+              role="tab"
+              aria-controls="books-panel"
+              aria-selected="false"
+            >
+              Catalogue
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="sections-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#sections-panel"
+              type="button"
+              role="tab"
+              aria-controls="sections-panel"
+              aria-selected="false"
+            >
+              Sections
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- Loans ---------------------------------------------------- -->
+          <div class="tab-pane fade show active" id="loans-panel" role="tabpanel" aria-labelledby="loans-tab" tabindex="0">
+            <form class="row g-3 align-items-end mb-3" id="loan-filters" role="search" aria-label="Filter loans">
+              <div class="col-sm-6 col-lg-5">
+                <label class="form-label" for="loan-q">Member or title</label>
+                <input class="form-control" type="search" id="loan-q" name="loan-q" placeholder="Name, email or book title" autocomplete="off" />
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="loan-status">Status</label>
+                <select class="form-select" id="loan-status" name="loan-status">
+                  <option value="open">Out on loan</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="returned">Returned</option>
+                  <option value="all">All</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="loan-sort">Order by</label>
+                <select class="form-select" id="loan-sort" name="loan-sort">
+                  <option value="due:asc">Due date, soonest first</option>
+                  <option value="due:desc">Due date, latest first</option>
+                  <option value="borrowed:desc">Borrowed, newest first</option>
+                  <option value="borrowed:asc">Borrowed, oldest first</option>
+                  <option value="returned:desc">Returned, newest first</option>
+                  <option value="title:asc">Title, A to Z</option>
+                  <option value="member:asc">Member, A to Z</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-1">
+                <button class="btn btn-outline-secondary w-100" type="reset" id="clear-loan-filters">Clear</button>
+              </div>
+            </form>
+
+            <p class="text-secondary small" id="loans-summary" role="status" aria-live="polite"></p>
+
+            <div id="loans-results" aria-busy="true"></div>
+
+            <nav class="mt-4 d-none" id="loans-pagination-nav" aria-label="Loan pages">
+              <ul class="pagination justify-content-center mb-0" id="loans-pagination"></ul>
+            </nav>
+          </div>
+
+          <!-- Catalogue ------------------------------------------------ -->
+          <div class="tab-pane fade" id="books-panel" role="tabpanel" aria-labelledby="books-tab" tabindex="0">
+            <form class="row g-3 align-items-end mb-3" id="book-filters" role="search" aria-label="Filter the catalogue">
+              <div class="col-sm-6 col-lg-5">
+                <label class="form-label" for="book-q">Search</label>
+                <input class="form-control" type="search" id="book-q" name="book-q" placeholder="Title, author or ISBN" autocomplete="off" />
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="book-category">Section</label>
+                <select class="form-select" id="book-category" name="book-category">
+                  <option value="">All sections</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="book-sort">Order by</label>
+                <select class="form-select" id="book-sort" name="book-sort">
+                  <option value="title:asc">Title, A to Z</option>
+                  <option value="author:asc">Author, A to Z</option>
+                  <option value="added:desc">Recently added</option>
+                  <option value="availability:asc">Fewest copies free</option>
+                  <option value="year:desc">Newest publications</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-1">
+                <button class="btn btn-outline-secondary w-100" type="reset" id="clear-book-filters">Clear</button>
+              </div>
+            </form>
+
+            <p class="text-secondary small" id="books-summary" role="status" aria-live="polite"></p>
+
+            <div id="books-results" aria-busy="true"></div>
+
+            <nav class="mt-4 d-none" id="books-pagination-nav" aria-label="Catalogue pages">
+              <ul class="pagination justify-content-center mb-0" id="books-pagination"></ul>
+            </nav>
+          </div>
+
+          <!-- Sections ------------------------------------------------- -->
+          <div class="tab-pane fade" id="sections-panel" role="tabpanel" aria-labelledby="sections-tab" tabindex="0">
+            <div class="row g-4">
+              <div class="col-lg-5">
+                <div class="lms-card p-3 p-md-4">
+                  <h2 class="h5 mb-3" id="section-form-heading">Add a section</h2>
+
+                  <div id="section-form-message"></div>
+
+                  <form id="section-form" novalidate>
+                    <div class="mb-3">
+                      <label class="form-label" for="section-name">Name</label>
+                      <input class="form-control" type="text" id="section-name" name="name" maxlength="80" required />
+                      <p class="invalid-feedback mb-0" data-error-for="name"></p>
+                    </div>
+
+                    <div class="mb-3">
+                      <label class="form-label" for="section-description">Description <span class="text-secondary">(optional)</span></label>
+                      <textarea class="form-control" id="section-description" name="description" rows="3" maxlength="500"></textarea>
+                      <p class="invalid-feedback mb-0" data-error-for="description"></p>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-accent" type="submit" id="section-submit">Add section</button>
+                      <button class="btn btn-outline-secondary d-none" type="button" id="section-cancel">Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div class="col-lg-7">
+                <h2 class="h5 mb-3">Sections in use</h2>
+                <div id="sections-results" aria-busy="true"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+
+    <footer class="lms-footer py-4">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <p class="mb-0">
+          City Library &middot; &copy; <span data-current-year>2026</span>
+        </p>
+        <p class="mb-0">
+          A coursework project for UDE5007CM Web Development.
+        </p>
+      </div>
+    </footer>
+
+    <!-- Add or edit a title -------------------------------------------- -->
+    <div class="modal fade" id="book-modal" tabindex="-1" aria-labelledby="book-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="book-modal-title">Add a title</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="book-form-message"></div>
+
+            <form id="book-form" novalidate>
+              <div class="row g-3">
+                <div class="col-12">
+                  <label class="form-label" for="book-title">Title</label>
+                  <input class="form-control" type="text" id="book-title" name="title" maxlength="200" required />
+                  <p class="invalid-feedback mb-0" data-error-for="title"></p>
+                </div>
+
+                <div class="col-md-7">
+                  <label class="form-label" for="book-author">Author</label>
+                  <input class="form-control" type="text" id="book-author" name="author" maxlength="160" required />
+                  <p class="invalid-feedback mb-0" data-error-for="author"></p>
+                </div>
+
+                <div class="col-md-5">
+                  <label class="form-label" for="book-isbn">ISBN</label>
+                  <input class="form-control" type="text" id="book-isbn" name="isbn" inputmode="numeric" maxlength="20" required />
+                  <p class="form-text">10 or 13 digits, hyphens optional.</p>
+                  <p class="invalid-feedback mb-0" data-error-for="isbn"></p>
+                </div>
+
+                <div class="col-md-5">
+                  <label class="form-label" for="book-form-category">Section</label>
+                  <select class="form-select" id="book-form-category" name="categoryId" required>
+                    <option value="">Choose a section</option>
+                  </select>
+                  <p class="invalid-feedback mb-0" data-error-for="categoryId"></p>
+                </div>
+
+                <div class="col-md-3">
+                  <label class="form-label" for="book-year">Published <span class="text-secondary">(optional)</span></label>
+                  <input class="form-control" type="number" id="book-year" name="publishedYear" min="1450" max="2100" step="1" />
+                  <p class="invalid-feedback mb-0" data-error-for="publishedYear"></p>
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label" for="book-copies">Copies held</label>
+                  <input class="form-control" type="number" id="book-copies" name="totalCopies" min="0" max="1000" step="1" required />
+                  <p class="form-text" id="book-copies-note"></p>
+                  <p class="invalid-feedback mb-0" data-error-for="totalCopies"></p>
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label" for="book-cover">Cover image URL <span class="text-secondary">(optional)</span></label>
+                  <input class="form-control" type="url" id="book-cover" name="coverUrl" maxlength="500" placeholder="https://covers.openlibrary.org/b/isbn/..." />
+                  <p class="invalid-feedback mb-0" data-error-for="coverUrl"></p>
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label" for="book-description">Description <span class="text-secondary">(optional)</span></label>
+                  <textarea class="form-control" id="book-description" name="description" rows="4" maxlength="2000"></textarea>
+                  <p class="invalid-feedback mb-0" data-error-for="description"></p>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-accent" form="book-form" id="book-save">Save title</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm a removal ---------------------------------------------- -->
+    <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="confirm-modal-title">Are you sure?</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-0" id="confirm-modal-body"></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button>
+            <button type="button" class="btn btn-danger" id="confirm-modal-ok">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/staff.js"></script>
+  </body>
+</html>
