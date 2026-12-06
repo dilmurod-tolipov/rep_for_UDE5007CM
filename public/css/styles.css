@@ -266,6 +266,26 @@ textarea:focus-visible,
   --bs-pagination-active-border-color: var(--lms-accent);
 }
 
+/* --- Loans ---------------------------------------------------------------- */
+
+/* A loan is one thing to deal with, not a card in a grid: the accent edge
+   marks it as a row in a list the reader works down. */
+.lms-loan-row {
+  border-left: 4px solid var(--lms-accent-soft);
+}
+
+.table > :not(caption) > * > * {
+  background-color: transparent;
+}
+
+.table thead th {
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--lms-muted);
+  border-bottom-color: var(--lms-border);
+}
+
 /* --- Forms ---------------------------------------------------------------- */
 
 /* Live password requirements. Unmet rules stay readable rather than being

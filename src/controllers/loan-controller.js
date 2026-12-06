@@ -44,7 +44,7 @@ async function borrow(req, res) {
     if (overdueLoans > 0) {
       throw AppError.conflict(
         `You have ${overdueLoans} overdue ${overdueLoans === 1 ? 'item' : 'items'}. ` +
-          'Please return them before borrowing anything else.',
+          `Please return ${overdueLoans === 1 ? 'it' : 'them'} before borrowing anything else.`,
       );
     }
 

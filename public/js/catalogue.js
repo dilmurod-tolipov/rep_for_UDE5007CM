@@ -8,8 +8,9 @@
  * results away.
  */
 
-import { get } from './api.js';
-import { showAlert, clearAlert, showEmpty } from './layout.js';
+import { get, post, formatDate } from './api.js';
+import { showAlert, clearAlert, showEmpty, setBusy } from './layout.js';
+import { currentUser } from './session.js';
 
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -29,6 +30,10 @@ const pagination = document.querySelector('#pagination');
 const modalElement = document.querySelector('#book-modal');
 const modalTitle = document.querySelector('#book-modal-title');
 const modalBody = document.querySelector('#book-modal-body');
+const modalAction = document.querySelector('#book-modal-action');
+// Messages about borrowing get their own slot: putting them in the body
+// would mean replacing the very details the member is reading.
+const modalMessage = document.querySelector('#book-modal-message');
 const modal = new bootstrap.Modal(modalElement);
 
 /** Cancels the request still in flight when a newer one starts. */
@@ -468,11 +473,108 @@ function renderDetails(book) {
 
   layout.append(coverColumn, detailColumn);
   modalBody.append(layout);
+
+  renderBorrowAction(book);
+}
+
+/**
+ * What the dialog offers to do about this book, which depends on who is
+ * reading it.
+ *
+ * Borrowing lives here rather than on the card so that the member sees the
+ * copy count and the loan terms in front of them as they commit, and so the
+ * grid stays a list of twelve things rather than twelve buttons that each
+ * change the library's state.
+ */
+async function renderBorrowAction(book) {
+  modalAction.replaceChildren();
+
+  const user = await currentUser();
+
+  // The dialog may already have been closed and reopened on another title
+  // while this was waiting.
+  if (modalTitle.textContent !== book.title) return;
+
+  if (!user) {
+    const prompt = document.createElement('span');
+    prompt.className = 'small text-secondary';
+
+    const link = document.createElement('a');
+    link.href = `/login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    link.textContent = 'Sign in';
+    prompt.append(link, document.createTextNode(' to borrow this title.'));
+
+    modalAction.append(prompt);
+    return;
+  }
+
+  if (book.availableCopies < 1) {
+    const note = document.createElement('span');
+    note.className = 'small text-secondary';
+    note.textContent = 'Every copy is out. Please try again later.';
+    modalAction.append(note);
+    return;
+  }
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-accent';
+  button.textContent = 'Borrow this title';
+  button.addEventListener('click', () => borrow(book, button));
+  modalAction.append(button);
+}
+
+/**
+ * Borrows a copy.
+ *
+ * Every rule behind this — the loan limit, the overdue block, one copy per
+ * member, the last copy going to whoever asked first — is enforced by the
+ * server inside one transaction. The page's job is to report what it decided,
+ * not to anticipate it: a 409 is a normal answer here, not a failure.
+ */
+async function borrow(book, button) {
+  setBusy(button, true, 'Borrowing…');
+
+  try {
+    const { loan, policy } = await post('/loans', { bookId: book.id });
+
+    clearAlert(modalMessage);
+    modalAction.replaceChildren();
+
+    const confirmation = document.createElement('span');
+    confirmation.className = 'small';
+    confirmation.textContent =
+      `Borrowed. Please return it by ${formatDate(loan.dueAt)} ` +
+      `(${policy.loanPeriodDays} days).`;
+
+    const link = document.createElement('a');
+    link.className = 'btn btn-outline-accent btn-sm ms-2';
+    link.href = '/my-loans.html';
+    link.textContent = 'My loans';
+
+    modalAction.append(confirmation, link);
+
+    // The copy count on the card behind the dialog is now out of date.
+    load(readState());
+  } catch (error) {
+    setBusy(button, false);
+
+    if (error.isUnauthenticated) {
+      showAlert(modalMessage, 'Your session has expired. Please sign in again.', 'warning');
+      return;
+    }
+
+    // 409 carries the reason: the limit, an overdue item, a duplicate, or
+    // the last copy having just gone.
+    showAlert(modalMessage, error.message, error.status === 409 ? 'warning' : 'danger');
+  }
 }
 
 async function openDetails(id) {
   modalTitle.textContent = 'Book details';
   modalBody.replaceChildren();
+  modalAction.replaceChildren();
+  clearAlert(modalMessage);
 
   const loading = document.createElement('p');
   loading.className = 'text-secondary mb-0';
@@ -489,7 +591,7 @@ async function openDetails(id) {
   } catch (error) {
     modalTitle.textContent = 'Book details';
     modalBody.replaceChildren();
-    showAlert(modalBody, error.message, 'danger');
+    showAlert(modalMessage, error.message, 'danger');
   }
 }
 

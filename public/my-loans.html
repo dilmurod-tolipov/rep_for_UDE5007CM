@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My loans — City Library</title>
+    <meta name="description" content="What you have on loan, when it is due back, and what you have borrowed before." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/styles.css" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
+            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span>City Library</span>
+          </a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#primary-navigation"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Show navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="primary-navigation">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
+              <li class="nav-item d-none" data-auth="member librarian">
+                <a class="nav-link" href="/my-loans.html">My loans</a>
+              </li>
+              <li class="nav-item d-none" data-auth="librarian">
+                <a class="nav-link" href="/staff.html">Staff</a>
+              </li>
+            </ul>
+
+            <div class="d-flex flex-column flex-lg-row gap-2 align-items-lg-center">
+              <div class="d-none" data-auth="guest">
+                <a class="btn btn-outline-accent btn-sm" href="/login.html">Sign in</a>
+                <a class="btn btn-accent btn-sm" href="/register.html">Join the library</a>
+              </div>
+
+              <!-- The responsive display class sits on an inner element: on the
+                   same element as d-none, a d-lg-* class wins at that breakpoint
+                   and would reveal the block to signed-out visitors. -->
+              <div class="d-none" data-auth="user">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-end small">
+                    <span class="fw-semibold d-block" data-user-name></span>
+                    <span class="text-secondary" data-user-role></span>
+                  </span>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" data-action="sign-out">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main" class="py-5">
+      <div class="container">
+        <div class="row align-items-end g-3 mb-4">
+          <div class="col-lg-8">
+            <h1 class="h2 mb-2">My loans</h1>
+            <p class="text-secondary mb-0" id="policy-note">
+              Loading your borrowing record&hellip;
+            </p>
+          </div>
+          <div class="col-lg-4 text-lg-end">
+            <a class="btn btn-accent" href="/catalogue.html">Borrow something else</a>
+          </div>
+        </div>
+
+        <div id="loans-message"></div>
+
+        <!-- Summary ---------------------------------------------------- -->
+        <section class="mb-5" aria-labelledby="summary-heading">
+          <h2 class="visually-hidden" id="summary-heading">Summary</h2>
+
+          <div class="row g-3" id="summary">
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-summary="open">&mdash;</p>
+                <p class="lms-stat-label mb-0">On loan now</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-summary="overdue">&mdash;</p>
+                <p class="lms-stat-label mb-0">Overdue</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-summary="accruing">&mdash;</p>
+                <p class="lms-stat-label mb-0">Owed if returned today</p>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="lms-card h-100 p-3">
+                <p class="lms-stat-value mb-1" data-summary="charged">&mdash;</p>
+                <p class="lms-stat-label mb-0">Fines charged to date</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Current loans ---------------------------------------------- -->
+        <section class="mb-5" aria-labelledby="current-heading">
+          <h2 class="h4 mb-3" id="current-heading">Out on loan</h2>
+          <div id="current-loans" aria-busy="true"></div>
+        </section>
+
+        <!-- History ---------------------------------------------------- -->
+        <section aria-labelledby="history-heading">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+            <h2 class="h4 mb-0" id="history-heading">Returned</h2>
+            <p class="text-secondary small mb-0" id="history-summary" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="history" aria-busy="true"></div>
+
+          <nav class="mt-4 d-none" id="history-pagination-nav" aria-label="History pages">
+            <ul class="pagination justify-content-center mb-0" id="history-pagination"></ul>
+          </nav>
+        </section>
+      </div>
+    </main>
+
+    <footer class="lms-footer py-4">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <p class="mb-0">
+          City Library &middot; &copy; <span data-current-year>2026</span>
+        </p>
+        <p class="mb-0">
+          A coursework project for UDE5007CM Web Development.
+        </p>
+      </div>
+    </footer>
+
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/my-loans.js"></script>
+  </body>
+</html>

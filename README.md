@@ -102,6 +102,7 @@ as same-origin and no CORS exchange takes place.
 public/
   index.html        landing page
   catalogue.html    search, filter and browse the collection
+  my-loans.html     a member's own loans, returns and history
   login.html        sign in
   register.html     join the library
   404.html          styled not-found page, served with a real 404 status
@@ -112,7 +113,8 @@ public/
   js/layout.js      navigation state, alerts, skeletons, busy buttons
   js/forms.js       validation, field errors, password helpers, safe redirects
   js/home.js        landing page figures
-  js/catalogue.js   catalogue search, filters, pagination and details
+  js/catalogue.js   catalogue search, filters, pagination, details and borrowing
+  js/my-loans.js    a member's loans, returns, fines and history
   js/login.js       sign-in page
   js/register.js    registration page
 ```
@@ -192,6 +194,35 @@ does not produce "Details" twelve times over.
 An empty result is a successful answer, not an error, and says which it is:
 "No titles match those filters" when something is filtered, "The catalogue is
 empty" when nothing is.
+
+#### Borrowing and returning
+
+Borrowing lives in the catalogue's details dialog rather than on each card.
+The member sees the copy count and the loan terms in front of them as they
+commit, and the grid stays a list of twelve books instead of twelve buttons
+that each change the library's state.
+
+Every rule behind a loan — the five-title limit, the block while something is
+overdue, one copy per member per title, and the last copy going to whoever
+asked first — is enforced by the server inside a single transaction. The page
+does not try to anticipate any of it: it sends the request and reports what
+came back. **A `409` here is a normal answer, not a failure**, so it is shown
+as a warning carrying the server's own explanation rather than as an error.
+The alternative — reimplementing the rules in the browser to decide in advance
+whether the button should work — would mean two copies of the policy that
+drift apart, and the member would be shown the one that is wrong.
+
+`my-loans.html` asks for its two lists separately, because they answer
+different questions. What is out is a short list to act on, each entry
+carrying its own return button and sorted by due date, so the most pressing
+item is first regardless of when it was borrowed. What has been returned is a
+record, so it is a paginated table with the fine charged against each row.
+
+No money and no dates are calculated in the browser. The server sends fines
+already worked out in cents, the loan period it applied, and the fine it
+recorded on return; the page formats and reads them out. A return refreshes
+the whole page rather than patching the list, because one return changes both
+lists and every figure in the summary at once.
 
 Two details that keep the pages honest: text from the API is written with
 `textContent` and never `innerHTML`, so a book title or member name cannot inject
