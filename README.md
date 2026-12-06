@@ -101,6 +101,7 @@ as same-origin and no CORS exchange takes place.
 ```
 public/
   index.html        landing page
+  catalogue.html    search, filter and browse the collection
   login.html        sign in
   register.html     join the library
   404.html          styled not-found page, served with a real 404 status
@@ -111,6 +112,7 @@ public/
   js/layout.js      navigation state, alerts, skeletons, busy buttons
   js/forms.js       validation, field errors, password helpers, safe redirects
   js/home.js        landing page figures
+  js/catalogue.js   catalogue search, filters, pagination and details
   js/login.js       sign-in page
   js/register.js    registration page
 ```
@@ -157,6 +159,39 @@ real site.
 A `401` from the sign-in form is reported with the server's own deliberately vague
 wording — "Email address or password is incorrect" — because saying which one was wrong
 would also tell an attacker which addresses are registered.
+
+#### Catalogue
+
+The filter controls are the page's only state, and they live in the query
+string rather than in a variable: `/catalogue.html?q=martin&categoryId=1&page=2`
+is a complete description of what is on screen. A search can therefore be
+bookmarked or sent to someone, paging back works with the browser's own back
+button, and reloading does not throw the results away. Changing a filter
+replaces the history entry — stepping back through every keystroke would be
+tedious — while turning a page pushes one.
+
+Typing is debounced by 300 ms, so a six-letter search costs one request rather
+than six. More importantly, each request **aborts the one before it**. Without
+that, a slow response for `har` can arrive after the quick one for `harry` and
+overwrite the right answer with the wrong one; aborting removes the race
+instead of trying to detect it afterwards. An `AbortError` is the page
+superseding itself, so it is swallowed rather than reported.
+
+Changing any filter resets the page number to 1: page 4 of the old result set
+describes nothing in the new one, and is usually past the end of it.
+
+Covers are drawn into a fixed 2:3 box, so a card is the same height before and
+after its image arrives and the grid never reflows as pictures load. A title
+with no cover on file — and one whose image fails to load, which the `error`
+handler catches — falls back to its initial letter, marked `aria-hidden` and
+with the image's `alt` left empty, because the title is already written beside
+it and a screen reader should not announce it twice. Each "Details" button
+carries an `aria-label` naming its book, so listing the buttons on the page
+does not produce "Details" twelve times over.
+
+An empty result is a successful answer, not an error, and says which it is:
+"No titles match those filters" when something is filtered, "The catalogue is
+empty" when nothing is.
 
 Two details that keep the pages honest: text from the API is written with
 `textContent` and never `innerHTML`, so a book title or member name cannot inject

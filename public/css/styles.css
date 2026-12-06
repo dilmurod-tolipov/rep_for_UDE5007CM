@@ -192,6 +192,12 @@ textarea:focus-visible,
   color: var(--lms-muted);
 }
 
+.lms-badge-section {
+  background-color: #eceae2;
+  color: var(--lms-ink);
+  font-weight: 500;
+}
+
 .lms-badge-overdue {
   background-color: #f8e7e7;
   color: var(--lms-danger);
@@ -200,6 +206,64 @@ textarea:focus-visible,
 .lms-badge-due-soon {
   background-color: #fbf0e2;
   color: var(--lms-warning);
+}
+
+/* --- Catalogue ------------------------------------------------------------ */
+
+/* Covers are reserved space, not content that pushes the layout about: the
+   aspect ratio is fixed, so a card is the same height before and after its
+   image arrives and the grid never reflows as pictures load. */
+.lms-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 0.75rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  background-color: var(--lms-accent-soft);
+}
+
+/* Shown when a title has no cover on file, and when the image fails to load.
+   It is decorative: the title is written out immediately beside it. */
+.lms-cover-fallback {
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: var(--lms-accent);
+  background:
+    linear-gradient(145deg, var(--lms-accent-soft), var(--lms-paper));
+  border: 1px solid var(--lms-border);
+}
+
+.lms-cover-lg {
+  margin-bottom: 0;
+}
+
+.lms-book-card {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+/* One card fills the width of a phone, and a full-width 2:3 cover would turn
+   each entry into a poster the reader has to scroll past. Capping the width
+   keeps the card the size of a list entry. */
+@media (max-width: 575.98px) {
+  .lms-book-card .lms-cover {
+    max-width: 8rem;
+  }
+}
+
+.lms-book-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(29, 43, 36, 0.1);
+}
+
+.pagination {
+  --bs-pagination-color: var(--lms-accent);
+  --bs-pagination-hover-color: var(--lms-accent-dark);
+  --bs-pagination-focus-color: var(--lms-accent-dark);
+  --bs-pagination-active-bg: var(--lms-accent);
+  --bs-pagination-active-border-color: var(--lms-accent);
 }
 
 /* --- Forms ---------------------------------------------------------------- */

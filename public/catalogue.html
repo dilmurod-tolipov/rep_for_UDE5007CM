@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Catalogue — City Library</title>
+    <meta
+      name="description"
+      content="Search the whole City Library catalogue by title, author or ISBN and see what is available to borrow."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/styles.css" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
+            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span>City Library</span>
+          </a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#primary-navigation"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Show navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="primary-navigation">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
+              <li class="nav-item d-none" data-auth="member librarian">
+                <a class="nav-link" href="/my-loans.html">My loans</a>
+              </li>
+              <li class="nav-item d-none" data-auth="librarian">
+                <a class="nav-link" href="/staff.html">Staff</a>
+              </li>
+            </ul>
+
+            <div class="d-flex flex-column flex-lg-row gap-2 align-items-lg-center">
+              <div class="d-none" data-auth="guest">
+                <a class="btn btn-outline-accent btn-sm" href="/login.html">Sign in</a>
+                <a class="btn btn-accent btn-sm" href="/register.html">Join the library</a>
+              </div>
+
+              <!-- The responsive display class sits on an inner element: on the
+                   same element as d-none, a d-lg-* class wins at that breakpoint
+                   and would reveal the block to signed-out visitors. -->
+              <div class="d-none" data-auth="user">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-end small">
+                    <span class="fw-semibold d-block" data-user-name></span>
+                    <span class="text-secondary" data-user-role></span>
+                  </span>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" data-action="sign-out">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main" class="py-5">
+      <div class="container">
+        <div class="row align-items-end g-3 mb-4">
+          <div class="col-lg-7">
+            <h1 class="h2 mb-2">The catalogue</h1>
+            <p class="text-secondary mb-0">
+              Search by title, author or ISBN, narrow by section, and see what is on the
+              shelf right now.
+            </p>
+          </div>
+          <div class="col-lg-5 text-lg-end">
+            <p class="mb-0 text-secondary" id="result-summary" role="status" aria-live="polite">
+              Loading the catalogue&hellip;
+            </p>
+          </div>
+        </div>
+
+        <form class="lms-card p-3 p-md-4 mb-4" id="filters" role="search" novalidate>
+          <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label" for="q">Search</label>
+              <input
+                class="form-control"
+                type="search"
+                id="q"
+                name="q"
+                placeholder="Title, author or ISBN"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label" for="categoryId">Section</label>
+              <select class="form-select" id="categoryId" name="categoryId">
+                <option value="">All sections</option>
+              </select>
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label class="form-label" for="sort">Sort by</label>
+              <select class="form-select" id="sort" name="sort">
+                <option value="title:asc">Title (A&ndash;Z)</option>
+                <option value="title:desc">Title (Z&ndash;A)</option>
+                <option value="author:asc">Author (A&ndash;Z)</option>
+                <option value="year:desc">Newest first</option>
+                <option value="year:asc">Oldest first</option>
+                <option value="added:desc">Recently added</option>
+                <option value="availability:desc">Most copies free</option>
+              </select>
+            </div>
+
+            <div class="col-md-1 d-grid">
+              <!-- Submitting is never required: the list updates as the
+                   controls change. The button is here for anyone who presses
+                   Enter out of habit, and for a browser without JavaScript. -->
+              <button class="btn btn-accent" type="submit">Go</button>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="available" name="available" />
+              <label class="form-check-label" for="available">On the shelf now</label>
+            </div>
+
+            <button class="btn btn-link btn-sm p-0 d-none" type="button" id="clear-filters">
+              Clear filters
+            </button>
+          </div>
+        </form>
+
+        <div id="catalogue-message"></div>
+
+        <div class="row g-4" id="results" aria-busy="true"></div>
+
+        <nav class="mt-4 d-none" id="pagination-nav" aria-label="Catalogue pages">
+          <ul class="pagination justify-content-center mb-0" id="pagination"></ul>
+        </nav>
+      </div>
+    </main>
+
+    <div class="modal fade" id="book-modal" tabindex="-1" aria-labelledby="book-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="book-modal-title">Book details</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" id="book-modal-body"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="lms-footer py-4">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <p class="mb-0">
+          City Library &middot; &copy; <span data-current-year>2026</span>
+        </p>
+        <p class="mb-0">
+          A coursework project for UDE5007CM Web Development.
+        </p>
+      </div>
+    </footer>
+
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/catalogue.js"></script>
+  </body>
+</html>
