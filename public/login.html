@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in — City Library</title>
+    <meta name="description" content="Sign in to borrow books and see what you have on loan." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="/css/styles.css" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header>
+      <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
+        <div class="container">
+          <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
+            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span>City Library</span>
+          </a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#primary-navigation"
+            aria-controls="primary-navigation"
+            aria-expanded="false"
+            aria-label="Show navigation"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="primary-navigation">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+              <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
+              <li class="nav-item d-none" data-auth="member librarian">
+                <a class="nav-link" href="/my-loans.html">My loans</a>
+              </li>
+              <li class="nav-item d-none" data-auth="librarian">
+                <a class="nav-link" href="/staff.html">Staff</a>
+              </li>
+            </ul>
+
+            <div class="d-flex flex-column flex-lg-row gap-2 align-items-lg-center">
+              <div class="d-none" data-auth="guest">
+                <a class="btn btn-outline-accent btn-sm" href="/login.html">Sign in</a>
+                <a class="btn btn-accent btn-sm" href="/register.html">Join the library</a>
+              </div>
+
+              <!-- The responsive display class sits on an inner element: on the
+                   same element as d-none, a d-lg-* class wins at that breakpoint
+                   and would reveal the block to signed-out visitors. -->
+              <div class="d-none" data-auth="user">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="text-end small">
+                    <span class="fw-semibold d-block" data-user-name></span>
+                    <span class="text-secondary" data-user-role></span>
+                  </span>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" data-action="sign-out">
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="py-5">
+        <div class="container lms-narrow">
+          <div class="lms-card p-4 p-md-5">
+            <h1 class="h3 mb-1">Sign in</h1>
+            <p class="text-secondary mb-4">
+              Use the email address and password you registered with.
+            </p>
+
+            <div id="form-message" aria-live="polite"></div>
+
+            <form id="login-form" novalidate>
+              <div class="mb-3">
+                <label class="form-label" for="email">Email address</label>
+                <input
+                  class="form-control"
+                  type="email"
+                  id="email"
+                  name="email"
+                  autocomplete="username"
+                  inputmode="email"
+                  required
+                />
+                <div class="invalid-feedback" data-error-for="email"></div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label" for="password">Password</label>
+                <div class="input-group">
+                  <input
+                    class="form-control"
+                    type="password"
+                    id="password"
+                    name="password"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <button
+                    class="btn btn-outline-secondary"
+                    type="button"
+                    id="toggle-password"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+                </div>
+                <div class="invalid-feedback" data-error-for="password"></div>
+              </div>
+
+              <button class="btn btn-accent w-100" type="submit" id="submit">Sign in</button>
+            </form>
+
+            <p class="mt-4 mb-0 text-center text-secondary">
+              Not a member yet? <a href="/register.html">Join the library</a>.
+            </p>
+          </div>
+
+          <div class="lms-card p-4 mt-3">
+            <h2 class="h6 text-uppercase text-secondary mb-2">Demonstration accounts</h2>
+            <p class="small text-secondary mb-2">
+              This coursework deployment is seeded with two accounts so the system can be
+              tried without registering.
+            </p>
+            <ul class="small mb-0">
+              <li><code>member@library.test</code> — an ordinary borrower</li>
+              <li><code>librarian@library.test</code> — library staff</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lms-footer py-4">
+      <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <p class="mb-0">
+          City Library &middot; &copy; <span data-current-year>2026</span>
+        </p>
+        <p class="mb-0">
+          A coursework project for UDE5007CM Web Development.
+        </p>
+      </div>
+    </footer>
+
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/home.js"></script>
+    <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/layout.js"></script>
+    <script type="module" src="/js/login.js"></script>
+  </body>
+</html>

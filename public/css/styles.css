@@ -202,6 +202,32 @@ textarea:focus-visible,
   color: var(--lms-warning);
 }
 
+/* --- Forms ---------------------------------------------------------------- */
+
+/* Live password requirements. Unmet rules stay readable rather than being
+   greyed out of legibility; met rules turn green with a tick, so the state is
+   carried by the marker as well as by colour. */
+.lms-rules {
+  font-size: 0.875rem;
+  color: var(--lms-muted);
+}
+
+.lms-rules li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.lms-rules .lms-rule-met {
+  color: var(--lms-accent-dark);
+  font-weight: 500;
+}
+
+.form-control:focus {
+  border-color: var(--lms-accent);
+  box-shadow: 0 0 0 0.2rem rgba(31, 93, 69, 0.18);
+}
+
 /* --- Feedback and loading ------------------------------------------------- */
 
 .lms-empty {

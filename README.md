@@ -101,13 +101,18 @@ as same-origin and no CORS exchange takes place.
 ```
 public/
   index.html        landing page
+  login.html        sign in
+  register.html     join the library
   404.html          styled not-found page, served with a real 404 status
   forbidden.html    shown when a member opens a staff-only page
   css/styles.css    design tokens and the few components Bootstrap lacks
   js/api.js         one fetch wrapper: query strings, JSON, typed ApiError
   js/session.js     who is signed in, and what the page shows because of it
   js/layout.js      navigation state, alerts, skeletons, busy buttons
+  js/forms.js       validation, field errors, password helpers, safe redirects
   js/home.js        landing page figures
+  js/login.js       sign-in page
+  js/register.js    registration page
 ```
 
 **Bootstrap is served from the installed package**, not a CDN: `/vendor/bootstrap`
@@ -127,6 +132,31 @@ that are not errors.
 Elements declare their audience in markup — `data-auth="guest"`, `"user"`, `"member"`,
 `"librarian"` — and start hidden, so the correct version is revealed once rather than
 flashing the wrong one while the session loads.
+
+#### Sign in and registration
+
+Client-side validation in `js/forms.js` restates the server's rules so the person
+filling the form gets an answer without a round trip. It is a convenience, not a
+control: every rule is enforced again in `src/validators/`, because anything can post
+straight to the API. When the server does reject a request with `422`, its `details`
+array is applied back onto the form, so each message appears beside the field it
+belongs to rather than as one lump at the top.
+
+The registration page shows the password rules as a live checklist, and the first
+invalid field receives focus on a failed submission, so a keyboard or screen-reader
+user is taken straight to the problem. A successful registration signs the new member
+in immediately with the credentials just typed, rather than asking for them twice.
+
+`safeRedirect()` guards the `?next=` parameter both pages accept. Only a path on this
+site is honoured: anything else — an absolute URL, a protocol-relative `//host` — falls
+back to the catalogue. Without that check, a crafted link such as
+`/login.html?next=https://example.com` would hand a freshly signed-in member to someone
+else's page, which is the open redirect that makes a phishing page look like part of the
+real site.
+
+A `401` from the sign-in form is reported with the server's own deliberately vague
+wording — "Email address or password is incorrect" — because saying which one was wrong
+would also tell an attacker which addresses are registered.
 
 Two details that keep the pages honest: text from the API is written with
 `textContent` and never `innerHTML`, so a book title or member name cannot inject
