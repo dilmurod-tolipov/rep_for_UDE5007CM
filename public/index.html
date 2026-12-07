@@ -73,15 +73,15 @@
       </nav>
     </header>
 
-    <main id="main">
-      <section class="lms-hero py-5">
+    <main id="main" tabindex="-1">
+      <section class="lms-hero py-5" aria-labelledby="hero-heading">
         <div class="container">
           <div class="row align-items-center g-5">
             <div class="col-lg-7">
               <p class="text-uppercase small fw-semibold text-secondary mb-2">
                 Open to members since 1998
               </p>
-              <h1 class="lms-hero-title display-5 mb-3">
+              <h1 class="lms-hero-title display-5 mb-3" id="hero-heading">
                 Find a book, borrow it, bring it back.
               </h1>
               <p class="lead mb-4">
@@ -109,20 +109,20 @@
 
                 <div class="row g-3" id="stats">
                   <div class="col-6">
-                    <p class="lms-stat-value mb-1" data-stat="books">
-                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    <p class="lms-stat-value mb-1" data-stat="books" aria-busy="true">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50" aria-hidden="true">0</span>
                     </p>
                     <p class="lms-stat-label mb-0">Titles catalogued</p>
                   </div>
                   <div class="col-6">
-                    <p class="lms-stat-value mb-1" data-stat="available">
-                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    <p class="lms-stat-value mb-1" data-stat="available" aria-busy="true">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50" aria-hidden="true">0</span>
                     </p>
                     <p class="lms-stat-label mb-0">On the shelf now</p>
                   </div>
                   <div class="col-6">
-                    <p class="lms-stat-value mb-1" data-stat="categories">
-                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50">0</span>
+                    <p class="lms-stat-value mb-1" data-stat="categories" aria-busy="true">
+                      <span class="lms-skeleton lms-skeleton-row d-inline-block w-50" aria-hidden="true">0</span>
                     </p>
                     <p class="lms-stat-label mb-0">Sections</p>
                   </div>
@@ -139,9 +139,62 @@
         </div>
       </section>
 
-      <section class="py-5">
+      <section class="py-5" aria-labelledby="tour-heading">
         <div class="container">
-          <h2 class="h3 mb-4">How borrowing works</h2>
+          <div class="row g-4 align-items-center">
+            <div class="col-lg-7">
+              <h2 class="h3 mb-3" id="tour-heading">A look round the system</h2>
+
+              <!-- No autoplay: a video that starts on its own costs a reader on
+                   a metered connection, and takes over a screen reader's
+                   attention, without being asked. preload="metadata" fetches
+                   only the duration and the first frame's worth of headers,
+                   so the page stays light until someone presses play. -->
+              <video
+                class="lms-video"
+                id="intro-video"
+                controls
+                muted
+                playsinline
+                preload="metadata"
+                poster="/media/library-intro-poster.jpg"
+                width="1280"
+                height="720"
+                aria-describedby="tour-summary"
+              >
+                <source src="/media/library-intro.mp4" type="video/mp4" />
+                <p>
+                  Your browser cannot play this video.
+                  <a href="/media/library-intro.mp4">Download it instead (MP4, 28 seconds)</a>,
+                  or read what it shows beside it.
+                </p>
+              </video>
+            </div>
+
+            <div class="col-lg-5">
+              <!-- The silent video's text alternative. Everything it shows is
+                   written here, so nothing is available only to someone who can
+                   watch it. -->
+              <div class="lms-card p-4" id="tour-summary">
+                <h3 class="h6 text-uppercase text-secondary mb-3">What the video shows</h3>
+
+                <ol class="lms-tour-list mb-0">
+                  <li>The home page, with what the collection holds today.</li>
+                  <li>The catalogue, searched by title, author or ISBN and filtered by section.</li>
+                  <li>A title's details: how many copies are held, how many are free, and the loan terms.</li>
+                  <li>A member's loans, with due dates, returns and any fine owed.</li>
+                  <li>The staff desk, listing every loan on the system.</li>
+                  <li>The staff catalogue, where titles and sections are managed.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="py-5" aria-labelledby="how-heading">
+        <div class="container">
+          <h2 class="h3 mb-4" id="how-heading">How borrowing works</h2>
 
           <ol class="row g-4 list-unstyled mb-0">
             <li class="col-md-4">
@@ -178,12 +231,12 @@
         </div>
       </section>
 
-      <section class="pb-5">
+      <section class="pb-5" aria-labelledby="staff-heading">
         <div class="container">
           <div class="lms-card p-4 p-md-5">
             <div class="row align-items-center g-4">
               <div class="col-md-8">
-                <h2 class="h4 mb-2">Library staff</h2>
+                <h2 class="h4 mb-2" id="staff-heading">Library staff</h2>
                 <p class="mb-0 text-secondary">
                   Librarians manage the catalogue and sections, see every loan in the
                   library, and work through the overdue list from the staff area.

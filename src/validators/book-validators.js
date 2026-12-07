@@ -1,6 +1,7 @@
 'use strict';
 
 const { body, param, query } = require('express-validator');
+const isURL = require('validator/lib/isURL');
 
 const bookRepository = require('../repositories/book-repository');
 
@@ -118,13 +119,29 @@ const bookBodyRules = [
     .withMessage('The number of copies must be between 0 and 1000.')
     .toInt(),
 
+  // Two forms are accepted. The covers shipped with the project are served
+  // by this application from /img/covers, so the catalogue renders with no
+  // third-party request at all; a librarian may still paste an absolute
+  // https URL for a title whose cover is not held locally. A protocol-
+  // relative or scheme-bearing value that is not http(s) is refused, so this
+  // cannot become a javascript: or data: injection point.
   body('coverUrl')
     .optional({ values: 'falsy' })
     .trim()
-    .isURL({ protocols: ['http', 'https'], require_protocol: true })
-    .withMessage('The cover image must be a valid http or https URL.')
     .isLength({ max: 500 })
-    .withMessage('That cover URL is too long.'),
+    .withMessage('That cover URL is too long.')
+    .bail()
+    .custom((value) => {
+      if (/^\/[^/]/.test(value)) return true;
+
+      return /^https?:\/\//i.test(value) && isURL(value, {
+        protocols: ['http', 'https'],
+        require_protocol: true,
+      });
+    })
+    .withMessage(
+      'The cover image must be an https URL, or a path on this site such as /img/covers/name.jpg.',
+    ),
 
   body('description')
     .optional({ values: 'falsy' })

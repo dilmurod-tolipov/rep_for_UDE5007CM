@@ -32,6 +32,10 @@ const securityHeaders = helmet({
       // needs, is untouched.
       styleSrcAttr: ["'unsafe-inline'"],
       fontSrc: ["'self'", 'data:'],
+      // The covers that ship with the project are served from this origin, so
+      // the catalogue needs no third-party request. Open Library stays listed
+      // because a librarian may paste one of its URLs for a title whose cover
+      // is not held locally.
       imgSrc: ["'self'", 'data:', 'https://covers.openlibrary.org'],
       connectSrc: ["'self'"],
       mediaSrc: ["'self'"],

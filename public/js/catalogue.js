@@ -154,6 +154,12 @@ function renderCover(book) {
     image.className = 'lms-cover';
     image.src = book.coverUrl;
     image.loading = 'lazy';
+    // Decoded off the main thread, and given its intrinsic proportions in
+    // markup as well as in CSS, so a cover arriving late never shifts the
+    // cards below it even for the moment before the stylesheet applies.
+    image.decoding = 'async';
+    image.width = 200;
+    image.height = 300;
     // The title is already written beside the image, so repeating it here
     // would only make a screen reader say it twice.
     image.alt = '';

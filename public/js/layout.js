@@ -92,6 +92,10 @@ export function showSkeleton(target, rows = 3) {
     const block = document.createElement('div');
     block.className = 'lms-skeleton lms-skeleton-row mb-2';
     block.textContent = 'Loading';
+    // The blocks are a visual stand-in, not content. aria-busy on the
+    // container already tells assistive technology that something is coming,
+    // so without this a screen reader would read "Loading" once per block.
+    block.setAttribute('aria-hidden', 'true');
     container.append(block);
   }
 }

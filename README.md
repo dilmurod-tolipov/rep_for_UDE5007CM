@@ -16,7 +16,7 @@ for how the system evolved.
 | PostgreSQL schema and data access | in place |
 | Authentication and authorisation | in place |
 | REST API (books, categories, loans) | in place |
-| Responsive Bootstrap frontend | shell and landing page in place |
+| Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | planned |
 | Cloud deployment | planned |
@@ -119,6 +119,8 @@ public/
   js/staff.js       librarian desk: loan list, book CRUD, section management
   js/login.js       sign-in page
   js/register.js    registration page
+  img/covers/       the catalogue's cover images, one per ISBN
+  media/            the landing page's intro video and its poster frame
 ```
 
 **Bootstrap is served from the installed package**, not a CDN: `/vendor/bootstrap`
@@ -184,12 +186,24 @@ superseding itself, so it is swallowed rather than reported.
 Changing any filter resets the page number to 1: page 4 of the old result set
 describes nothing in the new one, and is usually past the end of it.
 
-Covers are drawn into a fixed 2:3 box, so a card is the same height before and
-after its image arrives and the grid never reflows as pictures load. A title
-with no cover on file — and one whose image fails to load, which the `error`
-handler catches — falls back to its initial letter, marked `aria-hidden` and
-with the image's `alt` left empty, because the title is already written beside
-it and a screen reader should not announce it twice. Each "Details" button
+**The covers are part of the project, not a request to someone else's server.**
+They live in `public/img/covers`, one JPEG per ISBN, scaled to 400px wide and
+served by this application — so the catalogue renders identically on a laptop
+with no internet connection, and a marker running the project offline sees the
+same thing as a visitor to the deployed site. This matches how Bootstrap is
+handled, and for the same reason: the application depends on no third-party
+origin at runtime. The images themselves came from the Open Library cover API,
+which remains allowed in the CSP because a librarian may still paste one of its
+URLs for a title whose cover is not held locally.
+
+Covers are drawn into a fixed 2:3 box, carry their intrinsic `width` and
+`height` in markup, and are decoded asynchronously, so a card is the same
+height before and after its image arrives and the grid never reflows as
+pictures load. A title with no cover on file — and one whose image fails to
+load, which the `error` handler catches — falls back to its initial letter,
+marked `aria-hidden` and with the image's `alt` left empty, because the title
+is already written beside it and a screen reader should not announce it
+twice. Each "Details" button
 carries an `aria-label` naming its book, so listing the buttons on the page
 does not produce "Details" twelve times over.
 
@@ -269,6 +283,67 @@ Two details that keep the pages honest: text from the API is written with
 `textContent` and never `innerHTML`, so a book title or member name cannot inject
 markup; and money is formatted from the cents the API sends, so the browser never does
 currency arithmetic.
+
+#### Accessibility
+
+The frontend was audited page by page with a script run inside the browser,
+which is what turned up the three problems below. All three are fixed, and
+every page now reports clean.
+
+**Colour contrast.** Two greys failed WCAG AA for body text against the paper
+background: the library's own muted tone at 4.14:1, and Bootstrap's
+`.text-secondary` at 4.30:1, where 4.5:1 is required. Between them they covered
+table headings, stat labels, form hints and most secondary prose on the site —
+the kind of text that is easy to skip over in a visual check precisely because
+it is meant to recede. The muted tone was darkened to `#5d6b63`, which measures
+5.14:1 on the page background and 5.60:1 on a card, and Bootstrap's utility was
+pointed at the same value. `.btn-outline-secondary` needed its own fix: it
+carries hard-coded colour variables rather than reading the shared one, so it
+kept the old grey after the rest of the site was corrected.
+
+**The skip link did not skip.** Activating it moved the page but left focus on
+`<body>`, so the next Tab went back to the top of the navigation — the exact
+problem the link exists to solve, and invisible unless you test it with a
+keyboard. `<main>` now carries `tabindex="-1"` so it can take focus, and the
+next Tab lands on the first control inside the main content.
+
+**Loading placeholders were being read aloud.** The shimmering skeleton blocks
+carried the text "Loading", so a screen reader announced it once per block
+while a list loaded. They are now `aria-hidden`, and `aria-busy` on the
+container — which was already there — does the announcing.
+
+Beyond the audit: every section landmark has an accessible name or is not a
+landmark at all; buttons generated from data carry `aria-label`s naming their
+subject, so a page of twelve books does not present twelve buttons called
+"Details"; result counts and alerts sit in `aria-live` regions; overdue rows
+are marked by a tint, a red edge **and** a text badge, so the state never rests
+on colour alone; and the focus ring is drawn with `:focus-visible` at 3px in
+the accent colour on every interactive element, not only where Bootstrap
+happens to provide one. Every page was checked at 375px for horizontal
+overflow, and none has any.
+
+#### The intro video
+
+`public/media/library-intro.mp4` is a 28-second silent screencast of this
+application — the home page, the catalogue, a title's details, a member's
+loans, and the two staff views — assembled with `ffmpeg` from screenshots of
+the running system against the real database. It is 1280×720, about 590 kB,
+and served from this origin like everything else.
+
+The `<video>` element is deliberately plain: `controls`, `muted`,
+`playsinline`, a `poster` frame, and `preload="metadata"`. **It does not
+autoplay.** A video that starts by itself spends a reader's data without
+asking and pulls a screen reader's attention away from the page; the reader
+presses play when they want it. `width`, `height` and a CSS `aspect-ratio`
+reserve its space before the file is touched, so nothing below it jumps.
+
+There is no `<track>` element, which is a deliberate choice rather than an
+omission. The video is silent, and every scene label is already burnt into the
+picture, so a captions track would do nothing but draw the same words over the
+top of themselves. What WCAG actually asks for in this case is a text
+alternative, so the six scenes are listed in prose beside the video, in a panel
+the `<video>` points at with `aria-describedby`. Nothing the video shows is
+available only to someone who can watch it.
 
 ### Server-level protections
 
@@ -479,8 +554,14 @@ Content-Type: application/json
 
 { "title": "Refactoring", "author": "Martin Fowler", "isbn": "9780134757599",
   "categoryId": 1, "publishedYear": 2018, "totalCopies": 3,
-  "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134757599-M.jpg" }
+  "coverUrl": "/img/covers/9780134757599.jpg" }
 ```
+
+`coverUrl` accepts either a path on this site, as the shipped catalogue uses, or
+an absolute `http`/`https` URL. Nothing else: a protocol-relative
+`//other.example/x.jpg`, a `data:` payload and a `javascript:` value are each
+refused with `422`, so the field cannot become a way to pull in — or run —
+something from elsewhere.
 
 **Copy counts are derived, never submitted.** `availableCopies` is rejected with `422`
 if a client sends it, rather than being ignored — a request that would not do what it

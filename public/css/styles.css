@@ -14,7 +14,11 @@
   --lms-accent-dark: #164433;
   --lms-accent-soft: #e3efe9;
   --lms-border: #e0ddd3;
-  --lms-muted: #6b7a72;
+  /* Darkened from #6b7a72 at step 16: the lighter tone measured 4.14:1 against
+     the paper background, under the 4.5:1 WCAG AA asks of body text, and it is
+     used for table headings, stat labels and every piece of secondary prose.
+     This one measures 5.14:1 on paper and 5.60:1 on a card. */
+  --lms-muted: #5d6b63;
   --lms-warning: #a2601c;
   --lms-danger: #9b2c2c;
 
@@ -23,6 +27,15 @@
   --bs-link-color: var(--lms-accent);
   --bs-link-hover-color: var(--lms-accent-dark);
   --bs-border-color: var(--lms-border);
+
+  /* Bootstrap's own .text-secondary is a blue-grey that measures 4.30:1 on
+     this background - close, but still short of AA, and it is used on every
+     page. The utility reads rgba(var(--bs-secondary-rgb), ...), so the fix is
+     to redefine that triple rather than --bs-secondary-color; doing it here
+     corrects the whole site at once instead of hunting down the class.
+     93, 107, 99 is --lms-muted. */
+  --bs-secondary-rgb: 93, 107, 99;
+  --bs-secondary-color: var(--lms-muted);
 }
 
 body {
@@ -137,6 +150,22 @@ textarea:focus-visible,
 }
 
 /* --- Surfaces ------------------------------------------------------------- */
+
+/* Bootstrap's grey outline button carries its own colour variables rather
+   than reading --bs-secondary-rgb, so it kept the 4.30:1 grey after that was
+   corrected. These are the same values in the library's muted tone, which
+   measures 5.14:1 on the page background. */
+.btn-outline-secondary {
+  --bs-btn-color: var(--lms-muted);
+  --bs-btn-border-color: var(--lms-muted);
+  --bs-btn-hover-bg: var(--lms-muted);
+  --bs-btn-hover-border-color: var(--lms-muted);
+  --bs-btn-active-bg: var(--lms-muted);
+  --bs-btn-active-border-color: var(--lms-muted);
+  --bs-btn-disabled-color: var(--lms-muted);
+  --bs-btn-disabled-border-color: var(--lms-muted);
+  --bs-btn-focus-shadow-rgb: 93, 107, 99;
+}
 
 .lms-card {
   background: var(--lms-surface);
@@ -264,6 +293,31 @@ textarea:focus-visible,
   --bs-pagination-focus-color: var(--lms-accent-dark);
   --bs-pagination-active-bg: var(--lms-accent);
   --bs-pagination-active-border-color: var(--lms-accent);
+}
+
+/* --- Multimedia ----------------------------------------------------------- */
+
+/* The video is given its aspect ratio in CSS as well as width and height in
+   markup, so the space it will occupy is reserved before the file is touched
+   and the page below it never jumps when the poster arrives. */
+.lms-video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background-color: var(--lms-ink);
+  border: 1px solid var(--lms-border);
+  border-radius: 0.75rem;
+  display: block;
+}
+
+.lms-tour-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--lms-muted);
+}
+
+.lms-tour-list li + li {
+  margin-top: 0.6rem;
 }
 
 /* --- Loans ---------------------------------------------------------------- */

@@ -12,7 +12,12 @@ import { showAlert } from './layout.js';
 /** Writes a number into its stat slot, replacing the loading placeholder. */
 function setStat(name, value) {
   const element = document.querySelector(`[data-stat="${name}"]`);
-  if (element) element.textContent = String(value);
+  if (!element) return;
+
+  element.textContent = String(value);
+  // The figure has arrived, so the slot is no longer busy and the placeholder
+  // it replaced is gone.
+  element.removeAttribute('aria-busy');
 }
 
 async function loadStats() {
