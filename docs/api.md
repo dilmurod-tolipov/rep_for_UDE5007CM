@@ -6,7 +6,7 @@ Every endpoint is under `/api`. Requests and responses are JSON
 (`Content-Type: application/json`); request bodies are capped at 100 kB.
 
 - **Base URL, development:** `http://localhost:3000/api`
-- **Base URL, deployed:** `https://<service>.onrender.com/api`
+- **Base URL, deployed:** `https://library-management-system-lex8.onrender.com/api`
 
 This document is the reference. The reasoning behind the design — why copy
 counts are derived, why deletion is restricted, why fines are stored in cents —
@@ -109,7 +109,7 @@ end user and is displayed directly by the frontend.
 | --- | --- | --- |
 | `400` | `INVALID_JSON` | The body is not valid JSON |
 | `400` | `REQUEST_ABORTED` | The client disconnected mid-request |
-| `401` | `UNAUTHORIZED` | No credential, or an invalid, expired or forged token, or a deactivated account |
+| `401` | `UNAUTHENTICATED` | No credential, or an invalid, expired or forged token, or a deactivated account |
 | `403` | `FORBIDDEN` | Signed in, but not permitted — a member on a librarian endpoint, or anyone on another member's record |
 | `404` | `NOT_FOUND` | No such route, or no such record |
 | `409` | `CONFLICT` | A clash with current state: duplicate ISBN or section name, copies on loan, existing borrowing history, a lending rule refused |

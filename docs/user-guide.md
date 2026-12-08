@@ -23,7 +23,9 @@ borrow books, and **librarians**, who look after the catalogue and the desk.
 
 ## Getting started
 
-Open the site. Anyone — signed in or not — can browse the whole catalogue;
+Open <https://library-management-system-lex8.onrender.com>. The service sleeps when nobody has
+used it for a while, so the first page may take about thirty seconds to appear;
+after that it is immediate. Anyone — signed in or not — can browse the whole catalogue;
 an account is needed only to borrow.
 
 | Page | Who |

@@ -5,10 +5,16 @@ accounts, borrowing and returning of books, overdue fines and a librarian dashbo
 
 Coursework artefact for **UDE5007CM Web Development** (Coventry University Group).
 
+**Live application: <https://library-management-system-lex8.onrender.com>**
+
+Hosted on Render, with PostgreSQL on Neon. The free plan sleeps the service after
+a period of inactivity, so the first request after a quiet spell takes around
+thirty seconds to wake it; everything after that is immediate.
+
 ## Status
 
-Early development. The repository is built up incrementally; see the commit history
-for how the system evolved.
+Feature-complete and deployed. The repository was built up incrementally; see the
+commit history for how the system evolved.
 
 | Area | State |
 | --- | --- |
@@ -19,7 +25,7 @@ for how the system evolved.
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | 136 Jest and Supertest tests, ~90% statement coverage of `src/` |
-| Cloud deployment | Render blueprint committed; awaiting the live URL |
+| Cloud deployment | Live at [library-management-system-lex8.onrender.com](https://library-management-system-lex8.onrender.com) |
 
 ## Documentation
 
@@ -711,6 +717,8 @@ replaces a working one.
   stops accepting connections, lets requests in flight finish, drains the
   PostgreSQL pool, and exits — with a ten-second backstop so a stuck request
   cannot keep the old process alive.
+
+The service is live at <https://library-management-system-lex8.onrender.com>. Pushing to `main` redeploys it.
 
 ### First deploy
 
