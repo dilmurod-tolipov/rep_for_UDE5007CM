@@ -411,7 +411,7 @@ async function loadCategories(selected) {
  * Details
  * ---------------------------------------------------------------------- */
 
-function detailRow(label, value) {
+function detailRow(label, value, hook) {
   const row = document.createElement('div');
   row.className = 'col-sm-6';
 
@@ -422,6 +422,9 @@ function detailRow(label, value) {
   const description = document.createElement('p');
   description.className = 'mb-0';
   description.textContent = value;
+  // Lets a successful borrow update this one figure in place, without
+  // re-rendering the dialog around the reader.
+  if (hook) description.dataset.detail = hook;
 
   row.append(term, description);
   return row;
@@ -458,7 +461,9 @@ function renderDetails(book) {
     badges.append(section);
   }
 
-  badges.append(renderAvailability(book));
+  const availability = renderAvailability(book);
+  availability.dataset.detail = 'availability-badge';
+  badges.append(availability);
   detailColumn.append(badges);
 
   if (book.description) {
@@ -473,7 +478,7 @@ function renderDetails(book) {
     detailRow('ISBN', book.isbn),
     detailRow('Published', book.publishedYear ? String(book.publishedYear) : 'Not recorded'),
     detailRow('Copies held', String(book.totalCopies)),
-    detailRow('On the shelf', String(book.availableCopies)),
+    detailRow('On the shelf', String(book.availableCopies), 'available'),
   );
   detailColumn.append(facts);
 
@@ -538,6 +543,27 @@ async function renderBorrowAction(book) {
  * server inside one transaction. The page's job is to report what it decided,
  * not to anticipate it: a 409 is a normal answer here, not a failure.
  */
+/**
+ * Takes one copy off the dialog's own figures after a successful borrow.
+ *
+ * The server is the authority on availability and the grid behind is reloaded
+ * from it; this only keeps the panel the reader is looking at from
+ * contradicting the confirmation it is showing.
+ */
+function updateDialogAvailability(book) {
+  book.availableCopies = Math.max(0, book.availableCopies - 1);
+
+  const value = modalBody.querySelector('[data-detail="available"]');
+  if (value) value.textContent = String(book.availableCopies);
+
+  const badge = modalBody.querySelector('[data-detail="availability-badge"]');
+  if (badge) {
+    const fresh = renderAvailability(book);
+    fresh.dataset.detail = 'availability-badge';
+    badge.replaceWith(fresh);
+  }
+}
+
 async function borrow(book, button) {
   setBusy(button, true, 'Borrowing…');
 
@@ -559,6 +585,17 @@ async function borrow(book, button) {
     link.textContent = 'My loans';
 
     modalAction.append(confirmation, link);
+
+    // The dialog is still open on this title, and its own figures were read
+    // before the loan existed: leaving them would have it say a copy is free
+    // directly beneath the message saying the reader has just taken it.
+    updateDialogAvailability(book);
+
+    // Replacing the action area destroyed the button that had focus, which
+    // would otherwise fall back to the document body - outside the dialog,
+    // where Escape no longer closes it and a keyboard user is stranded.
+    // Moving focus to the next sensible action keeps it in the dialog.
+    link.focus();
 
     // The copy count on the card behind the dialog is now out of date.
     load(readState());
