@@ -124,7 +124,15 @@ async function returnLoan(req, res) {
       throw AppError.conflict('This loan has already been returned.');
     }
 
-    const returnedAt = new Date();
+    // The return time comes from the database clock, not from this process.
+    // borrowed_at was stamped by the server with now(), and the two clocks are
+    // not guaranteed to agree: on a machine running a second or two behind the
+    // database, a book returned immediately after borrowing would be recorded
+    // as coming back before it went out, which loans_return_after_borrow
+    // rightly refuses. Reading now() inside the transaction puts both ends of
+    // the loan on one clock.
+    const { rows } = await client.query('SELECT now() AS at');
+    const returnedAt = rows[0].at;
     const fineCents = loanPolicy.fineCents(loan.due_at, returnedAt);
     const daysOverdue = loanPolicy.daysOverdue(loan.due_at, returnedAt);
 

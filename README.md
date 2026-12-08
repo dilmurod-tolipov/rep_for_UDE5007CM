@@ -18,7 +18,7 @@ for how the system evolved.
 | REST API (books, categories, loans) | in place |
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
-| Automated tests | planned |
+| Automated tests | 134 Jest and Supertest tests, ~90% statement coverage of `src/` |
 | Cloud deployment | planned |
 
 ## Technology
@@ -26,6 +26,7 @@ for how the system evolved.
 - **Backend:** Node.js with Express, REST API
 - **Database:** PostgreSQL (parameterised SQL via `pg`)
 - **Frontend:** HTML, Bootstrap 5, vanilla JavaScript
+- **Testing:** Jest with Supertest, run against a real PostgreSQL database
 - **Hosting:** Render (web service + managed PostgreSQL)
 
 ## Running locally
@@ -697,6 +698,80 @@ rejects a signed-in user whose role is not permitted. The two failures are kept
 distinct on purpose — `401` tells the frontend to send the visitor to the login page,
 `403` tells it to show a "not allowed" message to someone already signed in.
 
+## Testing
+
+```bash
+npm test             # the whole suite
+npm run test:watch   # re-run on change
+npm run test:coverage
+```
+
+The suite is an integration suite by design. Requests go through the real Express
+application with Supertest, and the queries they make reach a real PostgreSQL
+database: no mock stands in for the schema. That matters for an application whose
+correctness lives largely in its constraints — a partial unique index, a `CHECK`
+that a return cannot precede a borrow, `SELECT ... FOR UPDATE` against two members
+reaching for the last copy at once. A mocked repository would report success for
+all of them.
+
+### Isolation
+
+`TEST_DATABASE_URL` must point at a **different** database from `DATABASE_URL`;
+the development data is never touched. Three guards enforce this before a single
+test runs: the variable must be set, it must not equal `DATABASE_URL`, and its
+database name must end in `test`. Any of them failing aborts the run with an
+explanation rather than a surprise.
+
+From there the harness:
+
+1. drops and rebuilds the schema once, from the same `db/schema.sql` the
+   application ships;
+2. truncates every table before each test, so a test's starting point is an empty
+   library and the order tests run in cannot matter;
+3. lowers the bcrypt cost to 4 and raises the rate limits, so the suite spends its
+   time on assertions rather than on key derivation.
+
+### What is covered
+
+| Suite | Tests | Ground it covers |
+| --- | --- | --- |
+| `health.test.js` | 3 | The probe, and proof the harness is on the test database |
+| `auth.test.js` | 25 | Registration, sign-in, the token cookie, `/auth/me`, 401 cases |
+| `books.test.js` | 38 | Search, pagination, sorting, librarian-only writes, delete refusals |
+| `categories.test.js` | 20 | Sections, name uniqueness, the refusal to delete a section in use |
+| `loans.test.js` | 30 | Borrowing limits, overdue blocks, fines, per-record authorisation |
+| `security.test.js` | 18 | Headers, CORS, body limits, rate limiting, injection attempts |
+
+Coverage of `src/` stands at roughly 90% of statements and lines. The uncovered
+remainder is mostly error paths that need a database failure to reach, such as the
+connection-error translator and the 503 branch of the health check.
+
+Some tests are there to pin down a specific decision rather than a happy path:
+
+- **Two members, one copy.** Both borrow requests are issued with
+  `Promise.all`; exactly one receives `201` and the other `409`, and the
+  catalogue ends with `available_copies = 0` and one loan row. Without the row
+  lock in the borrow transaction this is the test that fails.
+- **`%` in a search box** returns nothing, proving the term is escaped before it
+  reaches a `LIKE` pattern instead of matching the whole catalogue.
+- **An unknown `sort` column** is rejected with `422`, because a sort column
+  cannot be a bound parameter and so is checked against an allow-list.
+- **`userId` in a borrow request** is refused outright, not ignored: accepting it
+  would let one member create a loan in another's name.
+- **Deleting a book or a section** is refused with `409` while loans or books
+  stand in the way, and succeeds once they do not.
+
+### A bug the suite found
+
+The first run of the return tests failed with a constraint violation:
+`returned_at` was being stamped from the Node process while `borrowed_at` came
+from the database's own clock. This machine runs about a second behind Neon, so a
+book returned immediately after borrowing was recorded as coming back before it
+went out, and `loans_return_after_borrow` rightly refused it. The fix was to read
+`now()` inside the return transaction so both ends of a loan are measured by one
+clock. It is a small bug with an unpleasant failure mode — a `500` on an ordinary
+return — and no amount of clicking through the interface had surfaced it.
+
 ## Environment variables
 
 All configuration is supplied through environment variables; no secret is committed
@@ -721,6 +796,7 @@ to version control. See [`.env.example`](.env.example) for the full list.
 | `RATE_LIMIT_WINDOW_MINUTES` | Rate limit window (default 15) |
 | `RATE_LIMIT_API_MAX` | Requests per window per IP across the API (default 300) |
 | `RATE_LIMIT_AUTH_MAX` | Failed sign-in attempts per window per IP (default 10) |
+| `TEST_DATABASE_URL` | Separate database the test suite rebuilds on every run |
 
 ## Project layout
 
@@ -746,6 +822,10 @@ scripts/
   seed.js          loads the sample catalogue
   seed-users.js    creates the demo accounts with hashed passwords
 public/            static frontend assets served by Express
+tests/
+  setup/           test environment guards, schema build, per-test reset
+  helpers/         fixtures and a Supertest sign-in helper
+  *.test.js        one suite per area: auth, books, categories, loans, security
 ```
 
 ## Licence
