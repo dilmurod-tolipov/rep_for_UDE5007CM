@@ -44,6 +44,29 @@ function requireSecret(name, minLength) {
   return value;
 }
 
+/**
+ * The CORS allow-list.
+ *
+ * The application's own public address is always on it. Render supplies that
+ * address as RENDER_EXTERNAL_URL, so the deployment does not depend on someone
+ * remembering to copy the URL into a second variable after the first deploy -
+ * a configuration step that is invisible until a cross-origin call fails.
+ */
+function corsOrigins() {
+  const configured = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const platformUrl = (process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/$/, '');
+
+  if (platformUrl && !configured.includes(platformUrl)) {
+    configured.push(platformUrl);
+  }
+
+  return configured;
+}
+
 const config = {
   nodeEnv,
   isProduction,
@@ -60,10 +83,7 @@ const config = {
   // Browser origins allowed to call the API with credentials. The frontend is
   // served by this same process, so same-origin requests need no entry here;
   // the list exists for a separately hosted or locally served frontend.
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  corsOrigins: corsOrigins(),
 
   // Rate limiting windows, in minutes and requests per window per IP.
   rateLimitWindowMinutes: Number.parseInt(process.env.RATE_LIMIT_WINDOW_MINUTES, 10) || 15,
