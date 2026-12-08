@@ -1,0 +1,278 @@
+# Test plan
+
+How the Library Management System is tested, what is covered, what is not, and
+what the testing found.
+
+## Scope and approach
+
+The suite is an **integration** suite by design: requests go through the real
+Express application and the queries they make reach a real PostgreSQL database.
+Nothing is mocked.
+
+That is a deliberate choice rather than a shortcut. The correctness of this
+application lives largely in its schema and its transactions — a partial unique
+index that stops a member holding two copies of one title, a `CHECK` that a
+return cannot precede a borrow, a `SELECT ... FOR UPDATE` that decides which of
+two simultaneous borrowers gets the last copy. A mocked repository would report
+success for every one of those, and the tests would pass while the application
+was broken.
+
+The cost is speed: the full run takes about 90 seconds against a managed
+database. For a suite that runs on demand rather than on every keystroke, that
+is a trade worth making.
+
+| | |
+| --- | --- |
+| Runner | Jest 30 |
+| HTTP | Supertest 7, against the Express app directly — no port is opened |
+| Database | A separate PostgreSQL database, rebuilt per run |
+| Command | `npm test` · `npm run test:coverage` |
+| Configuration | [`jest.config.js`](../jest.config.js) |
+
+## Test environment
+
+### Isolation
+
+`TEST_DATABASE_URL` must point at a different database from `DATABASE_URL`.
+[`tests/setup/use-test-database.js`](../tests/setup/use-test-database.js) runs
+before any application module loads and refuses the run unless all three hold:
+
+1. `TEST_DATABASE_URL` is set;
+2. it is not the same as `DATABASE_URL`;
+3. its database name ends in `test`.
+
+Three blunt checks for one reason: the suite truncates every table, and the
+cost of getting this wrong is the development data.
+
+### Lifecycle
+
+| Stage | What happens |
+| --- | --- |
+| Once per run (`globalSetup`) | `db/drop.sql` then `db/schema.sql` — the schema under test is the one the application ships, not a copy maintained for tests |
+| Before each test (`beforeEach`) | `TRUNCATE audit_log, loans, books, categories, users RESTART IDENTITY CASCADE` |
+| After all (`afterAll`) | The connection pool is closed, so the run exits cleanly |
+
+Every test therefore starts from an empty library and creates exactly the rows
+it needs. No test depends on another, and `maxWorkers: 1` keeps them from
+colliding on one database.
+
+Two settings are changed for speed, and nothing else: bcrypt drops to cost 4
+(from 12), and the rate limits are raised so that hundreds of requests do not
+trip them. Both are restored to the real values for the tests that check those
+mechanisms specifically.
+
+### Fixtures
+
+[`tests/helpers/fixtures.js`](../tests/helpers/fixtures.js) builds rows
+directly: `createMember`, `createLibrarian`, `createCategory`, `createBook`,
+`createLoan`, `createOverdueLoan`. [`tests/helpers/api.js`](../tests/helpers/api.js)
+signs a user in and returns both credentials the API issues — the cookie and
+the bearer token — so a test can exercise either.
+
+## Coverage
+
+136 tests across six suites. All pass.
+
+| Suite | Tests | Area |
+| --- | --- | --- |
+| [`health.test.js`](../tests/health.test.js) | 3 | The probe; proof the harness is on the test database |
+| [`auth.test.js`](../tests/auth.test.js) | 25 | Registration, sign-in, token handling, session endpoints |
+| [`books.test.js`](../tests/books.test.js) | 40 | Catalogue search and management |
+| [`categories.test.js`](../tests/categories.test.js) | 20 | Sections and the delete guard |
+| [`loans.test.js`](../tests/loans.test.js) | 30 | Borrowing, returning, fines, authorisation |
+| [`security.test.js`](../tests/security.test.js) | 18 | Headers, CORS, body limits, rate limiting, injection |
+
+Statement coverage of `src/` is 89.9%; lines 90.9%; functions 89.4%; branches
+69.7%. The uncovered remainder is mostly error paths that need the database
+itself to fail — the connection-error translator, the `503` branch of the
+health check — which an integration suite cannot reach without breaking the
+database on purpose.
+
+| Layer | Statements |
+| --- | --- |
+| Validators | 100% |
+| Routes | 97% |
+| Middleware | 94% |
+| Repositories | 92% |
+| Controllers | 89% |
+| Services | 100% |
+
+## What each suite checks
+
+### Authentication (25)
+
+Registration stores a bcrypt hash and never returns a password field in any
+form; a `role` in the request body is ignored rather than honoured; a duplicate
+email is `409` whatever its case; six validation cases are rejected with `422`
+and create nothing.
+
+Sign-in sets an `HttpOnly`, `SameSite=Lax` cookie; the email is matched
+case-insensitively; **a wrong password, an unknown account and a deactivated
+account produce identical responses**, which is the test that the endpoint
+cannot be used to discover which addresses are registered.
+
+`/auth/me` is tested with a cookie, with a bearer token, with no credential
+(`401`), with a malformed token (`401`), with a token signed by a different
+secret (`401`), and with a valid token for an account that has since been
+deactivated (`401` — the user is re-read on every request, so revocation is
+immediate).
+
+### Catalogue (38 + 20)
+
+Search across title, author and ISBN; the category and availability filters;
+pagination arithmetic; and that an empty result is `200` with an empty array
+rather than `404`.
+
+Authorisation is tested from both directions: a member is refused catalogue
+writes by cookie **and** by bearer token, and the database is checked afterwards
+to confirm nothing was written.
+
+Copy counts: `availableCopies` in a request body is `422`, not ignored;
+changing `totalCopies` moves availability by the same amount rather than
+resetting it; reducing it below the number on loan is `409`; zero is accepted,
+because a withdrawn title keeps its record.
+
+Deletion: refused for a title with copies out, refused for a title with
+returned-loan history, allowed for one that never circulated. The same three
+shapes for sections — refused while books are filed under it, with the count in
+the message, and allowed once they have been moved.
+
+### Loans (30)
+
+The lending rules, each separately: the same title twice, no copies free, the
+five-loan limit, and the overdue block. Fines at the daily rate, counted in
+whole days, and the cap. Returning: the copy goes back exactly once, a second
+return is `409`, another member's loan is `403`, and a librarian may return
+anyone's.
+
+Authorisation per record: `/api/loans/my` shows only the caller's loans;
+`/api/loans/:id` gives a member `403` on someone else's; `/api/loans` is
+librarian-only.
+
+### Security (18)
+
+CSP contents, `X-Content-Type-Options`, `Referrer-Policy`, the absence of
+`X-Powered-By`, and that the policy reaches the static pages and not only the
+API. The CORS allow-list accepts a listed origin with credentials, refuses an
+unlisted one with `403`, and never answers `*`. A 200 kB body is `413`;
+malformed JSON is `400`, not `500`. Both rate limiters are exercised with small
+limits on an isolated app, including that a **successful** sign-in does not
+count towards the auth limit.
+
+## Tests that pin down a specific decision
+
+These are the ones worth reading, because each exists to catch a particular
+way the application could be wrong.
+
+### Two members, one copy
+
+```js
+const responses = await Promise.all([
+  first.as(api().post('/api/loans').send({ bookId: book.id })),
+  second.as(api().post('/api/loans').send({ bookId: book.id })),
+]);
+expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+```
+
+Afterwards: `available_copies = 0` and exactly one loan row. Remove the
+`SELECT ... FOR UPDATE` from the borrow transaction and this is the test that
+fails — both requests would read "1 copy free", both would decrement, and the
+library would have lent a book it does not have.
+
+### A percent sign in the search box
+
+`GET /api/books?q=%` returns nothing. If the term reached the `LIKE` pattern
+unescaped, `%` would match everything and the whole catalogue would come back.
+
+### An unknown sort column
+
+`GET /api/books?sort=title; DROP TABLE books` is `422`, and the test then
+confirms the `books` table still exists. A sort column cannot be a bound
+parameter — SQL allows parameters for values, not identifiers — so this is the
+one place the "bind everything" rule cannot apply, and the allow-list is what
+stands in for it.
+
+### `userId` in a borrow request
+
+Refused with `422` rather than ignored. Accepting it would let any member
+create a loan in another member's name; ignoring it would mean a request that
+silently did something other than what it said.
+
+### Cover URLs
+
+`javascript:`, `data:`, a protocol-relative `//host/x.jpg`, `ftp:` and a bare
+word are each `422`; a site path and an `https://` URL are accepted. Without
+this the field would be a way to inject something executable into a page.
+
+## A defect found by the suite
+
+The first run of the return tests failed with:
+
+```
+new row for relation "loans" violates check constraint "loans_return_after_borrow"
+```
+
+`returned_at` was being stamped from the Node process, while `borrowed_at` came
+from the database's own clock with `now()`. The development machine runs about
+1.2 seconds behind the Neon server, so a book returned immediately after being
+borrowed was recorded as coming back **before** it went out, and the constraint
+correctly refused it. The user would have seen a `500` on an ordinary return.
+
+The fix: read `now()` inside the return transaction, so both ends of a loan are
+measured by one clock.
+
+This is the case for integration testing in one example. Five rounds of manual
+clicking through the interface had never produced it, because a human cannot
+borrow and return a book within one second. The constraint caught it, and only
+because the test ran against a real database with a real clock skew.
+
+## Manual testing
+
+Automated tests cover the API. The frontend was tested by hand, in a browser,
+against the real database, at each step of development:
+
+| Area | Checked |
+| --- | --- |
+| Responsive layout | 320 px, 768 px, 1280 px |
+| Keyboard | Full traversal of every page; visible focus; skip link |
+| Contrast | Every text/background pair measured against WCAG AA |
+| Debounced search | Six keystrokes produce exactly one `/api/books` request |
+| Fine accrual | A loan backdated 20 days showed "6 days overdue", `$1.50`, and the return recorded the same figure |
+| Error states | Offline, 500, empty results, validation failures |
+| Session | Expiry, sign-out, navigating to a librarian page as a member |
+
+An in-page audit script was written and run temporarily across all eight pages;
+it found three defects that five rounds of visual checking had missed. It was
+removed before committing.
+
+## Known gaps
+
+Stated plainly, because a test plan that claims everything is covered is not
+credible:
+
+1. **No automated frontend tests.** No Playwright or Cypress; the browser
+   behaviour is verified by hand. This is the largest gap. The JavaScript
+   modules are small and mostly rendering, but a regression in them would not
+   be caught by `npm test`.
+2. **Branch coverage is 70%**, well below statement coverage. Many unexercised
+   branches are defensive — null guards, fallbacks for conditions the
+   application makes impossible.
+3. **No load or performance testing.** The application has never been measured
+   under concurrent users beyond the two-request concurrency test.
+4. **The 503 health branch is untested**, because it requires an unreachable
+   database mid-run.
+5. **No CI pipeline.** The suite runs locally on demand. A GitHub Actions
+   workflow running it on every push would be the obvious next step, and would
+   need a database available to the runner.
+6. **Two delete confirmations in the librarian interface** were verified only up
+   to the confirmation dialog during manual testing; their underlying API
+   behaviour is covered by the automated tests instead.
+
+## Reproducing
+
+```bash
+npm test                  # the whole suite
+npm test -- tests/loans.test.js
+npm test -- -t "last copy"   # a single test by name
+npm run test:coverage
+```

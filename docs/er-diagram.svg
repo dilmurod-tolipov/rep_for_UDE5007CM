@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 588" width="1000" height="588" role="img" aria-label="Entity relationship diagram. categories classifies books; books lends loans; users borrows loans; users acts in audit_log. Every relationship is one-to-many.">
+<title>Library Management System — entity relationship diagram</title>
+<rect width="1000" height="588" fill="#ffffff"/>
+<line x1="190" y1="144" x2="190" y2="210" stroke="#1d6b4f" stroke-width="1.6"/>
+<line x1="183" y1="157" x2="197" y2="157" stroke="#1d6b4f" stroke-width="1.8"/>
+<g stroke="#1d6b4f" stroke-width="1.6" fill="none"><line x1="190" y1="209" x2="183" y2="199"/><line x1="190" y1="209" x2="190" y2="199"/><line x1="190" y1="209" x2="197" y2="199"/></g>
+<text x="200" y="182" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-style="italic" fill="#5d6b63" text-anchor="start">classifies</text>
+<line x1="340" y1="366" x2="380" y2="366" stroke="#1d6b4f" stroke-width="1.6"/>
+<line x1="352" y1="359" x2="352" y2="373" stroke="#1d6b4f" stroke-width="1.8"/>
+<g stroke="#1d6b4f" stroke-width="1.6" fill="none"><line x1="379" y1="366" x2="369" y2="359"/><line x1="379" y1="366" x2="369" y2="366"/><line x1="379" y1="366" x2="369" y2="373"/></g>
+<text x="360" y="356" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-style="italic" fill="#5d6b63" text-anchor="middle">lent as</text>
+<path d="M740 220 V258 H500 V300" fill="none" stroke="#1d6b4f" stroke-width="1.6"/>
+<line x1="733" y1="233" x2="747" y2="233" stroke="#1d6b4f" stroke-width="1.8"/>
+<g stroke="#1d6b4f" stroke-width="1.6" fill="none"><line x1="500" y1="299" x2="493" y2="289"/><line x1="500" y1="299" x2="500" y2="289"/><line x1="500" y1="299" x2="507" y2="289"/></g>
+<text x="590" y="250" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-style="italic" fill="#5d6b63" text-anchor="middle">borrows</text>
+<line x1="890" y1="220" x2="890" y2="300" stroke="#1d6b4f" stroke-width="1.6"/>
+<line x1="883" y1="233" x2="897" y2="233" stroke="#1d6b4f" stroke-width="1.8"/>
+<g stroke="#1d6b4f" stroke-width="1.6" fill="none"><line x1="890" y1="299" x2="883" y2="289"/><line x1="890" y1="299" x2="890" y2="289"/><line x1="890" y1="299" x2="897" y2="289"/></g>
+<text x="900" y="265" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-style="italic" fill="#5d6b63" text-anchor="start">acts in</text>
+<g>
+<rect x="40" y="40" width="300" height="104" rx="8" fill="#ffffff" stroke="#c8d3cc" stroke-width="1.5"/>
+<path d="M40 68 h300 V48 a8 8 0 0 0 -8 -8 H48 a8 8 0 0 0 -8 8 Z" fill="#1d2b24"/>
+<text x="50" y="59" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="13" font-weight="600" fill="#ffffff">categories</text>
+<text x="50" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">PK</text>
+<text x="76" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="600" fill="#1d2b24">id</text>
+<text x="330" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">serial</text>
+<line x1="41" y1="87" x2="339" y2="87" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="50" y="100" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">UQ</text>
+<text x="76" y="100" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">name</text>
+<text x="330" y="100" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(80)</text>
+<line x1="41" y1="106" x2="339" y2="106" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="119" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">description</text>
+<text x="330" y="119" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">text</text>
+<line x1="41" y1="125" x2="339" y2="125" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="138" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">created_at</text>
+<text x="330" y="138" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+</g>
+<g>
+<rect x="40" y="210" width="300" height="256" rx="8" fill="#ffffff" stroke="#c8d3cc" stroke-width="1.5"/>
+<path d="M40 238 h300 V218 a8 8 0 0 0 -8 -8 H48 a8 8 0 0 0 -8 8 Z" fill="#1d2b24"/>
+<text x="50" y="229" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="13" font-weight="600" fill="#ffffff">books</text>
+<text x="50" y="251" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">PK</text>
+<text x="76" y="251" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="600" fill="#1d2b24">id</text>
+<text x="330" y="251" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">serial</text>
+<line x1="41" y1="257" x2="339" y2="257" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="270" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">title</text>
+<text x="330" y="270" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(200)</text>
+<line x1="41" y1="276" x2="339" y2="276" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="289" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">author</text>
+<text x="330" y="289" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(160)</text>
+<line x1="41" y1="295" x2="339" y2="295" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="50" y="308" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">UQ</text>
+<text x="76" y="308" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">isbn</text>
+<text x="330" y="308" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(20)</text>
+<line x1="41" y1="314" x2="339" y2="314" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="50" y="327" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">FK</text>
+<text x="76" y="327" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">category_id</text>
+<text x="330" y="327" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+<line x1="41" y1="333" x2="339" y2="333" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="346" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">published_year</text>
+<text x="330" y="346" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">smallint</text>
+<line x1="41" y1="352" x2="339" y2="352" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="365" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">total_copies</text>
+<text x="330" y="365" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">smallint</text>
+<line x1="41" y1="371" x2="339" y2="371" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="384" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">available_copies</text>
+<text x="330" y="384" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">smallint</text>
+<line x1="41" y1="390" x2="339" y2="390" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="403" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">cover_url</text>
+<text x="330" y="403" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">text</text>
+<line x1="41" y1="409" x2="339" y2="409" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="422" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">description</text>
+<text x="330" y="422" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">text</text>
+<line x1="41" y1="428" x2="339" y2="428" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="441" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">created_at</text>
+<text x="330" y="441" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+<line x1="41" y1="447" x2="339" y2="447" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="76" y="460" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">updated_at</text>
+<text x="330" y="460" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+</g>
+<g>
+<rect x="660" y="40" width="300" height="180" rx="8" fill="#ffffff" stroke="#c8d3cc" stroke-width="1.5"/>
+<path d="M660 68 h300 V48 a8 8 0 0 0 -8 -8 H668 a8 8 0 0 0 -8 8 Z" fill="#1d2b24"/>
+<text x="670" y="59" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="13" font-weight="600" fill="#ffffff">users</text>
+<text x="670" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">PK</text>
+<text x="696" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="600" fill="#1d2b24">id</text>
+<text x="950" y="81" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">serial</text>
+<line x1="661" y1="87" x2="959" y2="87" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="100" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">full_name</text>
+<text x="950" y="100" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(120)</text>
+<line x1="661" y1="106" x2="959" y2="106" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="670" y="119" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">UQ</text>
+<text x="696" y="119" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">email</text>
+<text x="950" y="119" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(255)</text>
+<line x1="661" y1="125" x2="959" y2="125" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="138" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">password_hash</text>
+<text x="950" y="138" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(255)</text>
+<line x1="661" y1="144" x2="959" y2="144" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="157" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">role</text>
+<text x="950" y="157" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(20)</text>
+<line x1="661" y1="163" x2="959" y2="163" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="176" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">is_active</text>
+<text x="950" y="176" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">boolean</text>
+<line x1="661" y1="182" x2="959" y2="182" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="195" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">created_at</text>
+<text x="950" y="195" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+<line x1="661" y1="201" x2="959" y2="201" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="214" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">updated_at</text>
+<text x="950" y="214" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+</g>
+<g>
+<rect x="380" y="300" width="240" height="161" rx="8" fill="#ffffff" stroke="#c8d3cc" stroke-width="1.5"/>
+<path d="M380 328 h240 V308 a8 8 0 0 0 -8 -8 H388 a8 8 0 0 0 -8 8 Z" fill="#1d2b24"/>
+<text x="390" y="319" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="13" font-weight="600" fill="#ffffff">loans</text>
+<text x="390" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">PK</text>
+<text x="416" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="600" fill="#1d2b24">id</text>
+<text x="610" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">serial</text>
+<line x1="381" y1="347" x2="619" y2="347" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="390" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">FK</text>
+<text x="416" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">user_id</text>
+<text x="610" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+<line x1="381" y1="366" x2="619" y2="366" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="390" y="379" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">FK</text>
+<text x="416" y="379" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">book_id</text>
+<text x="610" y="379" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+<line x1="381" y1="385" x2="619" y2="385" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="416" y="398" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">borrowed_at</text>
+<text x="610" y="398" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+<line x1="381" y1="404" x2="619" y2="404" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="416" y="417" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">due_at</text>
+<text x="610" y="417" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+<line x1="381" y1="423" x2="619" y2="423" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="416" y="436" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">returned_at</text>
+<text x="610" y="436" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+<line x1="381" y1="442" x2="619" y2="442" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="416" y="455" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">fine_cents</text>
+<text x="610" y="455" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+</g>
+<g>
+<rect x="660" y="300" width="300" height="161" rx="8" fill="#ffffff" stroke="#c8d3cc" stroke-width="1.5"/>
+<path d="M660 328 h300 V308 a8 8 0 0 0 -8 -8 H668 a8 8 0 0 0 -8 8 Z" fill="#1d2b24"/>
+<text x="670" y="319" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="13" font-weight="600" fill="#ffffff">audit_log</text>
+<text x="670" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">PK</text>
+<text x="696" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="600" fill="#1d2b24">id</text>
+<text x="950" y="341" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">bigserial</text>
+<line x1="661" y1="347" x2="959" y2="347" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="670" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="9" font-weight="700" fill="#1d6b4f">FK</text>
+<text x="696" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">user_id</text>
+<text x="950" y="360" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+<line x1="661" y1="366" x2="959" y2="366" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="379" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">action</text>
+<text x="950" y="379" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(40)</text>
+<line x1="661" y1="385" x2="959" y2="385" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="398" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">entity</text>
+<text x="950" y="398" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">varchar(40)</text>
+<line x1="661" y1="404" x2="959" y2="404" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="417" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">entity_id</text>
+<text x="950" y="417" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">integer</text>
+<line x1="661" y1="423" x2="959" y2="423" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="436" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">details</text>
+<text x="950" y="436" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">jsonb</text>
+<line x1="661" y1="442" x2="959" y2="442" stroke="#c8d3cc" stroke-width="0.6"/>
+<text x="696" y="455" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="11.5" font-weight="400" fill="#1d2b24">created_at</text>
+<text x="950" y="455" font-family="'Cascadia Mono', Consolas, 'Courier New', monospace" font-size="10" fill="#5d6b63" text-anchor="end">timestamptz</text>
+</g>
+<text x="40" y="512" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#1d2b24">Library Management System — entity relationship diagram</text>
+<text x="40" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5d6b63">PK primary key · FK foreign key · UQ unique (case-insensitive on users.email and categories.name) · ⊢&lt; one-to-many</text>
+<text x="40" y="552" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5d6b63">ON DELETE — loans.user_id CASCADE · loans.book_id RESTRICT · books.category_id RESTRICT · audit_log.user_id SET NULL</text>
+<text x="40" y="570" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5d6b63">A partial unique index on loans (user_id, book_id) WHERE returned_at IS NULL stops one member holding two copies of one title.</text>
+</svg>

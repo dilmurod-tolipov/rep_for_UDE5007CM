@@ -251,6 +251,8 @@ describe('POST /api/books', () => {
     ['a javascript: cover URL', { coverUrl: 'javascript:alert(1)' }, 'coverUrl'],
     ['a protocol-relative cover URL', { coverUrl: '//elsewhere.example/x.jpg' }, 'coverUrl'],
     ['a data: cover URL', { coverUrl: 'data:image/png;base64,AAAA' }, 'coverUrl'],
+    ['an ftp: cover URL', { coverUrl: 'ftp://files.example/x.jpg' }, 'coverUrl'],
+    ['a bare word as a cover URL', { coverUrl: 'cover.jpg' }, 'coverUrl'],
   ])('refuses %s with 422', async (_label, override, field) => {
     const category = await createCategory();
     const librarian = await signInAsLibrarian();

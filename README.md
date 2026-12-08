@@ -18,8 +18,21 @@ for how the system evolved.
 | REST API (books, categories, loans) | in place |
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
-| Automated tests | 134 Jest and Supertest tests, ~90% statement coverage of `src/` |
+| Automated tests | 136 Jest and Supertest tests, ~90% statement coverage of `src/` |
 | Cloud deployment | Render blueprint committed; awaiting the live URL |
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [`docs/installation.md`](docs/installation.md) | Getting it running on a new machine, with troubleshooting |
+| [`docs/user-guide.md`](docs/user-guide.md) | Using the application, for members and for librarians |
+| [`docs/api.md`](docs/api.md) | Complete REST API reference |
+| [`docs/er-diagram.md`](docs/er-diagram.md) | The database schema, the diagram, and why it is shaped that way |
+| [`docs/test-plan.md`](docs/test-plan.md) | Testing approach, coverage, findings and known gaps |
+
+This README covers the design reasoning; the documents above are the reference
+material.
 
 ## Technology
 
@@ -413,6 +426,22 @@ Demo accounts created by `npm run db:seed:users` (development only; override wit
 
 ## API
 
+The complete reference — every endpoint, parameter, request and response shape,
+status code and error code — is in **[`docs/api.md`](docs/api.md)**. What
+follows is the shape of it, and the design decisions behind it.
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /api/health` |
+| Auth | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` · `GET /api/auth/session` |
+| Catalogue | `GET /api/books` · `GET /api/books/:id` · `POST` · `PUT /api/books/:id` · `DELETE /api/books/:id` |
+| Sections | `GET /api/categories` · `GET /api/categories/:id` · `POST` · `PUT /api/categories/:id` · `DELETE /api/categories/:id` |
+| Loans | `POST /api/loans` · `PATCH /api/loans/:id/return` · `GET /api/loans/my` · `GET /api/loans` · `GET /api/loans/:id` |
+
+Reading the catalogue and the sections is public — a visitor searches before
+registering. Borrowing needs an account; changing the catalogue needs a
+librarian.
+
 Errors share one shape, so the frontend can handle them uniformly, and every
 failure mode has its own status rather than collapsing into a generic 500:
 
@@ -421,148 +450,32 @@ failure mode has its own status rather than collapsing into a generic 500:
 | `400` | malformed JSON, aborted request |
 | `401` / `403` | not signed in / signed in without permission |
 | `404` | unknown API route or missing record |
+| `409` | a conflict with current state: duplicate ISBN, copies on loan, existing history |
 | `413` | request body over 100 kB |
 | `415` | unsupported content encoding |
-| `409` | a conflict with current state: duplicate ISBN, copies on loan, existing history |
 | `422` | validation failure, with a per-field `details` array |
 | `429` | rate limit exceeded |
 | `500` | unexpected fault; details are logged server-side only |
-
 
 ```json
 { "error": { "message": "...", "code": "VALIDATION_FAILED", "details": [ { "field": "email", "message": "..." } ] } }
 ```
 
-### `POST /api/auth/register`
+### Design notes
 
-Creates a member account.
+**Sorting cannot be parameterised.** SQL allows bound parameters for values but
+not for identifiers, so a column name in `ORDER BY` has to be interpolated. The
+request's own text never reaches the statement: `sort` is looked up in a fixed
+allow-list of five columns, and anything else fails validation first. This is the
+one place where the usual "bind everything" rule cannot apply, which is exactly why
+it is handled explicitly. `LIKE` metacharacters are escaped too, so searching for
+`%` matches that character literally instead of returning the whole catalogue.
 
-```http
-POST /api/auth/register
-Content-Type: application/json
-
-{ "fullName": "Dilmurod Tolipov", "email": "d.tolipov@example.com", "password": "Str0ngPass!" }
-```
-
-| Status | Meaning |
-| --- | --- |
-| `201 Created` | account created; the new user is returned without any password field |
-| `409 Conflict` | the email address is already registered (matched case-insensitively) |
-| `422 Unprocessable Content` | one or more fields failed validation; `details` names each field |
-| `400 Bad Request` | the request body was not valid JSON |
-
-Password rules: at least 8 characters, at most 72 bytes (bcrypt's limit), containing
-at least one letter and one digit.
-
-### `POST /api/auth/login`
-
-```http
-POST /api/auth/login
-Content-Type: application/json
-
-{ "email": "member@library.test", "password": "Member#2026" }
-```
-
-Returns `200` with `{ user, token, expiresAt }` and sets the `lms_token` cookie:
-
-```http
-HTTP/1.1 200 OK
-Set-Cookie: lms_token=eyJhbGciOi...; Max-Age=7200; Path=/; HttpOnly; SameSite=Lax
-```
-
-| Status | Meaning |
-| --- | --- |
-| `200 OK` | signed in; the token is returned in the body and set as a cookie |
-| `401 Unauthorized` | wrong credentials or a disabled account, with one generic message |
-| `422 Unprocessable Content` | the email or password field was missing or malformed |
-
-### `POST /api/auth/logout`
-
-Clears the cookie. Always `200`, so the frontend can call it without checking first.
-
-### `GET /api/auth/me`
-
-Returns the signed-in user, for restoring session state on page load. Requires a token.
-
-| Status | Meaning |
-| --- | --- |
-| `200 OK` | `{ user }` |
-| `401 Unauthorized` | no token, an invalid or expired token, or a deactivated account |
-
-### `GET /api/books`
-
-Public catalogue search. Every parameter is optional.
-
-| Parameter | Values | Default |
-| --- | --- | --- |
-| `q` | free text, matched against title, author and ISBN | — |
-| `categoryId` | positive integer | — |
-| `available` | `true` to hide titles with no free copy | `false` |
-| `sort` | `title`, `author`, `year`, `added`, `availability` | `title` |
-| `order` | `asc`, `desc` | `asc` |
-| `page` | 1-based page number | `1` |
-| `pageSize` | 1–50 | `12` |
-
-```http
-GET /api/books?q=network&available=true&sort=year&order=desc&page=1&pageSize=12
-```
-
-```json
-{
-  "books": [ { "id": 2, "title": "...", "isAvailable": true, "category": { "id": 1, "name": "Computer Science" } } ],
-  "pagination": { "page": 1, "pageSize": 12, "total": 1, "totalPages": 1, "hasNext": false, "hasPrevious": false }
-}
-```
-
-A search with no matches is `200` with an empty array, not `404`: the collection
-exists, it simply has no matching members. An unknown `sort` value or a `pageSize`
-above the cap is rejected with `422` rather than silently ignored.
-
-Two details in this query are worth noting:
-
-- **Sorting cannot be parameterised.** SQL allows bound parameters for values but
-  not for identifiers, so a column name in `ORDER BY` has to be interpolated. The
-  request's own text never reaches the statement: `sort` is looked up in a fixed
-  allow-list of five columns, and anything else fails validation first. This is the
-  one place where the usual "bind everything" rule cannot apply, which is exactly why
-  it is handled explicitly.
-- **`LIKE` metacharacters are escaped**, so searching for `%` or `_` matches those
-  characters literally instead of turning into a wildcard that returns the whole
-  catalogue.
-
-The page and its total come from one round trip, using `COUNT(*) OVER ()` alongside
-the rows rather than issuing a separate counting query.
-
-### `GET /api/books/:id`
-
-Returns `200` with `{ book }`, `404` when no book has that id, or `422` when the id
-is not a positive integer.
-
-### Catalogue management (librarian only)
-
-| Method | Path | Success | Notes |
-| --- | --- | --- | --- |
-| `POST` | `/api/books` | `201` | returns the created book |
-| `PUT` | `/api/books/:id` | `200` | full replacement of the editable fields |
-| `DELETE` | `/api/books/:id` | `204` | only for a title that has never circulated |
-
-All three require a librarian token: `401` without one, `403` for a signed-in member.
-
-```http
-POST /api/books
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{ "title": "Refactoring", "author": "Martin Fowler", "isbn": "9780134757599",
-  "categoryId": 1, "publishedYear": 2018, "totalCopies": 3,
-  "coverUrl": "/img/covers/9780134757599.jpg" }
-```
-
-`coverUrl` accepts either a path on this site, as the shipped catalogue uses, or
-an absolute `http`/`https` URL. Nothing else: a protocol-relative
-`//other.example/x.jpg`, a `data:` payload and a `javascript:` value are each
-refused with `422`, so the field cannot become a way to pull in — or run —
-something from elsewhere.
+A page and its total come from one round trip, using `COUNT(*) OVER ()` alongside
+the rows rather than a separate counting query. A search with no matches is `200`
+with an empty array, not `404`: the collection exists, it simply has no matching
+members. An unknown `sort` value or a `pageSize` above the cap is rejected with
+`422` rather than silently ignored.
 
 **Copy counts are derived, never submitted.** `availableCopies` is rejected with `422`
 if a client sends it, rather than being ignored — a request that would not do what it
@@ -582,70 +495,35 @@ lock, two librarians editing one title could interleave and lose a change.
 borrowing history, cannot be deleted: removing it would erase part of members' loan
 records, which `ON DELETE RESTRICT` on `loans.book_id` also enforces at database
 level. The endpoint explains this and suggests setting the copy count to zero instead,
-rather than surfacing a foreign-key error.
+rather than surfacing a foreign-key error. The same reasoning governs sections: every
+book must belong to one, so a section holding books cannot be removed, and the API
+counts them and says how many stand in the way. The count and the delete run in one
+transaction with the row locked, so a book cannot be filed under the section in
+between.
 
-Every create, update and delete writes an entry to `audit_log` with the acting
-librarian, the entity and a small JSON summary. Audit failures are logged but never
-abort the action they describe.
-
-### Categories
-
-| Method | Path | Access | Success |
-| --- | --- | --- | --- |
-| `GET` | `/api/categories` | public | `200` — each category with its `bookCount` |
-| `GET` | `/api/categories/:id` | public | `200` |
-| `POST` | `/api/categories` | librarian | `201` |
-| `PUT` | `/api/categories/:id` | librarian | `200` |
-| `DELETE` | `/api/categories/:id` | librarian | `204` |
-
-Reading is public because the catalogue filter needs the sections before a visitor
-signs in. Names are unique case-insensitively — `Fiction` and `fiction` are the same
-section — and a clash returns `409` naming the existing category rather than a raw
-constraint error. On update the check ignores the row being edited, so saving a
-category without renaming it is not a conflict with itself.
-
-**A category holding books cannot be deleted.** Every book must belong to a section,
-and `books.category_id` is `ON DELETE RESTRICT`, so the database would refuse it in
-any case. The endpoint counts first and answers `409` saying how many books stand in
-the way, so the librarian knows to move them rather than reading a foreign-key error.
-The count and the delete run in one transaction with the row locked, so a book cannot
-be filed under the category in between.
-
-### Borrowing and returning
-
-| Method | Path | Access | Success |
-| --- | --- | --- | --- |
-| `POST` | `/api/loans` | any signed-in user | `201` — the loan, plus the current policy |
-| `PATCH` | `/api/loans/:id/return` | the borrower, or any librarian | `200` — the closed loan, days overdue and the fine |
-
-```http
-POST /api/loans
-Authorization: Bearer <token>
-
-{ "bookId": 7 }
-```
+**`coverUrl` accepts two forms and nothing else:** a path on this site, as the
+shipped catalogue uses, or an absolute `http`/`https` URL. A protocol-relative
+`//other.example/x.jpg`, a `data:` payload and a `javascript:` value are each refused
+with `422`, so the field cannot become a way to pull in — or run — something from
+elsewhere.
 
 **Who borrows comes from the token, never the body.** A request containing `userId`
 is rejected with `422` rather than ignored, because accepting it would let a member
-create a loan in someone else's name.
+create a loan in someone else's name. Borrowing is refused with `409` when any
+lending rule fails, each with its own message: the member already holds that title,
+every copy is out, the member is at the limit of five open loans, or the member has
+something overdue.
 
-Borrowing is refused with `409` when any of the lending rules fails, each with its own
-message: the member already holds that title, every copy is out, the member is at the
-limit of five open loans, or the member has something overdue. Returning is refused
-with `409` if the loan is already closed, and with `403` if it belongs to someone else
-— though a librarian may return any loan, because books come back over the desk.
-
-**Both operations are single transactions,** because two tables change together: a
-loan row appears and the book loses an available copy. Half of that would leave the
-catalogue lying about its shelves.
-
-The book row is locked with `SELECT ... FOR UPDATE` before availability is read, which
-is what stops the classic lost update — two members both seeing the last copy as free
-and both borrowing it. This is tested directly: two simultaneous requests for a
-single-copy title produce exactly one `201` and one `409`, leaving
-`available_copies = 0` with one open loan. The partial unique index
-`loans_one_open_per_user_book` is the database-level guarantee behind the "already on
-loan" check, for the case where one member fires two requests at once.
+**Both borrowing and returning are single transactions,** because two tables change
+together: a loan row appears and the book loses an available copy. Half of that would
+leave the catalogue lying about its shelves. The book row is locked with
+`SELECT ... FOR UPDATE` before availability is read, which is what stops the classic
+lost update — two members both seeing the last copy as free and both borrowing it.
+This is tested directly: two simultaneous requests for a single-copy title produce
+exactly one `201` and one `409`, leaving `available_copies = 0` with one open loan.
+The partial unique index `loans_one_open_per_user_book` is the database-level
+guarantee behind the "already on loan" check, for the case where one member fires two
+requests at once.
 
 **Fines are calculated in whole days and stored in cents.** Part of a day does not
 count, so a book four hours late is not a day late, and the amount a member is quoted
@@ -653,50 +531,32 @@ is the amount they are charged. Cents rather than decimal currency because binar
 floating point cannot represent `0.1 + 0.2` exactly, and money that is a cent out is a
 bug a library would notice. The fine is written onto the loan when it closes, so the
 amount charged stays on record even if policy later changes, and it is capped
-(`FINE_CAP_CENTS`) so an abandoned book cannot accrue an unbounded debt.
-
-Lending rules live in [`src/services/loan-policy.js`](src/services/loan-policy.js)
-rather than in the controller: they are library policy, not request handling, and
-another library would set them differently.
-
-### Loan history and overdue reporting
-
-| Method | Path | Access | Returns |
-| --- | --- | --- | --- |
-| `GET` | `/api/loans/my` | any signed-in user | that member's loans, with a summary |
-| `GET` | `/api/loans` | librarian | every loan in the library, with filters |
-| `GET` | `/api/loans/:id` | the borrower, or any librarian | one loan |
-
-Shared query parameters: `status` (`open`, `returned`, `overdue`, `all`), `sort`
-(`borrowed`, `due`, `returned`, `title`, `member`), `order`, `page`, `pageSize`. The
-staff view adds `userId`, `bookId` and `q`, a free-text search over member name,
-email and book title.
-
-`/api/loans/my` takes the member id from the token and never from a parameter, so one
-member cannot read another's history by editing a URL. `/api/loans/:id` enforces the
-same rule per record: a member gets `403` on someone else's loan, a librarian gets it.
+(`FINE_CAP_CENTS`) so an abandoned book cannot accrue an unbounded debt. Lending rules
+live in [`src/services/loan-policy.js`](src/services/loan-policy.js) rather than in a
+controller: they are library policy, not request handling.
 
 **Overdue status and accruing fines are derived at read time, not stored.** A loan
 becomes overdue because the clock moved, not because anything wrote to the row, so
 every loan carries `isOverdue`, `daysOverdue` and `accruingFineCents` — what would be
 owed if the book came back now. Once a loan is closed, `fineCents` is what was
 actually charged, `daysOverdue` is measured to the date it came back rather than to
-today, and `accruingFineCents` simply mirrors the recorded fine.
+today, and `accruingFineCents` simply mirrors the recorded fine. The accruing total
+across many loans is summed in SQL using the same per-day rate and cap as
+`loan-policy.js`, rather than fetching every overdue loan to add up a number in
+JavaScript — the numbers come from one place, and the test suite asserts that both
+expressions agree.
 
-Each response also includes a summary (open, overdue and returned counts, fines
-charged and fines still accruing) plus the current `policy`, so a dashboard needs one
-request rather than several and can explain the rules it is applying. The accruing
-total is summed in SQL using the same per-day rate and cap as
-[`loan-policy.js`](src/services/loan-policy.js), rather than fetching every overdue
-loan to add up a number in JavaScript — the numbers come from one place, and the test
-suite asserts that both expressions agree.
+**Authorisation is per role and, for loans, per record.** `requireAuth` rejects a
+request without a valid token; `requireRole('librarian')` rejects a signed-in user
+whose role is not permitted. The two failures are kept distinct on purpose — `401`
+tells the frontend to send the visitor to the login page, `403` tells it to show a
+"not allowed" message to someone already signed in. `/api/loans/my` takes the member
+id from the token and never from a parameter, so one member cannot read another's
+history by editing a URL, and `/api/loans/:id` enforces the same rule per record.
 
-### Authorisation
-
-`requireAuth` rejects a request without a valid token; `requireRole('librarian')`
-rejects a signed-in user whose role is not permitted. The two failures are kept
-distinct on purpose — `401` tells the frontend to send the visitor to the login page,
-`403` tells it to show a "not allowed" message to someone already signed in.
+Every create, update and delete writes an entry to `audit_log` with the acting
+user, the entity and a small JSON summary. Audit failures are logged but never abort
+the action they describe.
 
 ## Testing
 
@@ -737,7 +597,7 @@ From there the harness:
 | --- | --- | --- |
 | `health.test.js` | 3 | The probe, and proof the harness is on the test database |
 | `auth.test.js` | 25 | Registration, sign-in, the token cookie, `/auth/me`, 401 cases |
-| `books.test.js` | 38 | Search, pagination, sorting, librarian-only writes, delete refusals |
+| `books.test.js` | 40 | Search, pagination, sorting, librarian-only writes, delete refusals |
 | `categories.test.js` | 20 | Sections, name uniqueness, the refusal to delete a section in use |
 | `loans.test.js` | 30 | Borrowing limits, overdue blocks, fines, per-record authorisation |
 | `security.test.js` | 18 | Headers, CORS, body limits, rate limiting, injection attempts |
@@ -933,6 +793,13 @@ scripts/
   seed-users.js    creates the demo accounts with hashed passwords
 public/            static frontend assets served by Express
 render.yaml        Render Blueprint: the deployment as code
+docs/
+  installation.md  installation guide
+  user-guide.md    member and librarian guide
+  api.md           REST API reference
+  er-diagram.md    schema documentation
+  er-diagram.svg   entity relationship diagram
+  test-plan.md     test plan and coverage
 tests/
   setup/           test environment guards, schema build, per-test reset
   helpers/         fixtures and a Supertest sign-in helper
