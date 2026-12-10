@@ -9,5 +9,23 @@
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "headers": [
+    {
+      "//": "Everything under public/ is matched by the platform's filesystem check before the rewrite applies, so it is served from the edge and never reaches Express - which means helmet never runs on it. Pages are exactly where a Content-Security-Policy matters, because that is where scripts execute, so the policy is restated here for the paths the function does not see. The /api prefix is excluded: those responses do reach helmet, and setting the same header twice would send it twice. tests/security.test.js compares the two policies directive by directive and fails if they drift apart.",
+      "source": "/((?!api/).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self';base-uri 'self';font-src 'self' data:;form-action 'self';frame-ancestors 'none';img-src 'self' data: https://covers.openlibrary.org;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self';upgrade-insecure-requests;style-src-attr 'unsafe-inline';connect-src 'self';media-src 'self'"
+        },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" },
+        { "key": "X-DNS-Prefetch-Control", "value": "off" }
+      ]
+    }
+  ],
   "regions": ["fra1"]
 }

@@ -12,6 +12,7 @@
 const express = require('express');
 const request = require('supertest');
 
+const vercelConfig = require('../vercel.json');
 const config = require('../src/config/env');
 const { api, signInAsLibrarian, invalidFields } = require('./helpers/api');
 const { createBook } = require('./helpers/fixtures');
@@ -251,5 +252,75 @@ describe('rate limiting', () => {
     for (let attempt = 0; attempt < 6; attempt += 1) {
       await request(bare).post('/ok').expect(200);
     }
+  });
+});
+
+describe('the headers the edge serves', () => {
+  /**
+   * Static files are served by the hosting platform straight from the edge,
+   * so they never reach Express and helmet never runs on them. The policy is
+   * restated in vercel.json for those paths, which means the same rules are
+   * written down twice - and two copies of a security policy drift apart.
+   * These tests are what stops that happening silently: they read the
+   * deployed configuration and compare it with what the application itself
+   * sends.
+   */
+
+  /** "a 'b'; c 'd'" -> { a: "'b'", c: "'d'" } */
+  function parsePolicy(value) {
+    const directives = {};
+
+    for (const part of value.split(';')) {
+      const [name, ...rest] = part.trim().split(/\s+/);
+      if (name) directives[name] = rest.join(' ');
+    }
+
+    return directives;
+  }
+
+  function edgeHeaders() {
+    const rule = vercelConfig.headers.find((entry) => entry.source.includes('api'));
+    return Object.fromEntries(rule.headers.map((header) => [header.key.toLowerCase(), header.value]));
+  }
+
+  it('states the same Content-Security-Policy that the application sends', async () => {
+    const response = await api().get('/api/health').expect(200);
+
+    const fromApp = parsePolicy(response.headers['content-security-policy']);
+    const fromEdge = parsePolicy(edgeHeaders()['content-security-policy']);
+
+    // upgrade-insecure-requests is only sent in production, and these tests
+    // run with NODE_ENV=test. The edge config is only ever used in
+    // production, so it carries the directive unconditionally; everything
+    // else must match exactly.
+    delete fromEdge['upgrade-insecure-requests'];
+    delete fromApp['upgrade-insecure-requests'];
+
+    expect(fromEdge).toEqual(fromApp);
+  });
+
+  it('states the same header values as the application for the rest', async () => {
+    const response = await api().get('/api/health').expect(200);
+    const fromEdge = edgeHeaders();
+
+    for (const header of [
+      'x-content-type-options',
+      'x-frame-options',
+      'referrer-policy',
+      'cross-origin-opener-policy',
+      'cross-origin-resource-policy',
+      'x-dns-prefetch-control',
+    ]) {
+      expect(`${header}=${fromEdge[header]}`).toBe(`${header}=${response.headers[header]}`);
+    }
+  });
+
+  it('leaves /api to the application, so no header is sent twice', () => {
+    const sources = vercelConfig.headers.map((entry) => entry.source);
+
+    // A negative lookahead on the api prefix: the function sets these itself.
+    expect(sources).toEqual(['/((?!api/).*)']);
+    expect(new RegExp(`^${sources[0]}$`).test('/api/books')).toBe(false);
+    expect(new RegExp(`^${sources[0]}$`).test('/catalogue.html')).toBe(true);
   });
 });
