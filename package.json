@@ -20,7 +20,8 @@
     "build:vendor": "node scripts/copy-vendor.js",
     "test": "jest --runInBand",
     "test:watch": "jest --watch --runInBand",
-    "test:coverage": "jest --coverage --runInBand"
+    "test:coverage": "jest --coverage --runInBand",
+    "db:seed:demo": "node scripts/seed-demo.js"
   },
   "keywords": [
     "express",

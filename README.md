@@ -113,7 +113,41 @@ hash, so it can be raised later without invalidating existing accounts.
 
 Self-registration always creates a `member`. The `role` column is set by the server
 and is never read from the request body, so a client cannot grant itself librarian
-rights by adding a field to the JSON it posts.
+rights by adding a field to the JSON it posts. A librarian can promote an existing
+member from the desk, which is recorded in the activity trail; two refusals keep
+that from locking the library, below.
+
+### The two roles do different jobs
+
+A member borrows. A librarian runs the library and does not borrow at all: the
+desk issues books to members, and `POST /api/loans` refuses a loan whose borrower
+is a member of staff. The two sides of the application are separated accordingly.
+
+| | Member | Librarian |
+| --- | --- | --- |
+| Catalogue | search, read, borrow | search, read, **issue to a member** |
+| My loans | their own | no page: staff hold no ticket |
+| Staff desk | forbidden | loans, catalogue, sections, members, activity |
+
+`POST /api/loans` reads the borrower from the session for a member and refuses a
+`userId` in the body with 422 — that is what stops anyone creating a loan in
+someone else's name. For a librarian the same field is **required**: staff issue
+to a named member or not at all. The refusals are worded for whoever is reading
+them, so the librarian at the desk is told "Ada Lovelace has 1 overdue item"
+rather than "you have 1 overdue item".
+
+Two administrative refusals exist to stop the library being locked out of itself.
+A librarian cannot suspend or demote their own account, which would end their
+session mid-action; and the **last active librarian** cannot be suspended or
+demoted by anyone, because the result would be a library no member of staff can
+administer. Both are enforced in the controller, not the interface, so an API
+client meets them too.
+
+Nothing deletes an account. Suspension sets `is_active` to false, which the
+authentication middleware already checks on **every** request rather than
+trusting the token — so a suspended member loses access on their next call, not
+whenever their token happens to expire. Their borrowing history is kept, which a
+library has to do, and the account can be restored.
 
 ### Frontend
 
@@ -447,10 +481,14 @@ follows is the shape of it, and the design decisions behind it.
 | Catalogue | `GET /api/books` · `GET /api/books/:id` · `POST` · `PUT /api/books/:id` · `DELETE /api/books/:id` |
 | Sections | `GET /api/categories` · `GET /api/categories/:id` · `POST` · `PUT /api/categories/:id` · `DELETE /api/categories/:id` |
 | Loans | `POST /api/loans` · `PATCH /api/loans/:id/return` · `GET /api/loans/my` · `GET /api/loans` · `GET /api/loans/:id` |
+| Members | `GET /api/users` · `GET /api/users/:id` · `PATCH /api/users/:id` |
+| Activity | `GET /api/audit` |
 
 Reading the catalogue and the sections is public — a visitor searches before
 registering. Borrowing needs an account; changing the catalogue needs a
-librarian.
+librarian. The member register and the activity trail are staff-only in full:
+they are a list of real people with their email addresses, and a record of who
+did what.
 
 Errors share one shape, so the frontend can handle them uniformly, and every
 failure mode has its own status rather than collapsing into a generic 500:
