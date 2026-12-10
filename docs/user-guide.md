@@ -18,6 +18,9 @@ borrow books, and **librarians**, who look after the catalogue and the desk.
   - [Loans and returns](#loans-and-returns)
   - [Managing the catalogue](#managing-the-catalogue)
   - [Managing sections](#managing-sections)
+  - [Issuing a book at the desk](#issuing-a-book-at-the-desk)
+  - [Members](#members)
+  - [Activity](#activity)
 - [Accessibility](#accessibility)
 - [Common questions](#common-questions)
 
@@ -158,16 +161,24 @@ A librarian can do everything a member can, and also has the **Staff desk**.
 
 ## The staff desk
 
-Four figures across the top:
+Five figures across the top:
 
 | Tile | |
 | --- | --- |
 | **Titles catalogued** | Distinct titles, not copies |
+| **Members registered** | Every account, staff included |
 | **On loan** | Open loans across the library |
 | **Overdue** | Open loans past their due date. Red when above zero |
 | **Fines charged** | Total recorded against returned loans |
 
-Below them, three tabs: **Loans**, **Books** and **Sections**.
+Below them, five tabs: **Loans**, **Catalogue**, **Sections**, **Members** and
+**Activity**.
+
+A librarian account is for running the library, not for borrowing from it.
+There is no **My loans** page for staff, the catalogue offers *Issue it at the
+desk* where a member sees *Borrow this title*, and the system refuses a loan
+whose borrower is a member of staff. Everything a librarian does for a
+borrower is done in that borrower's name.
 
 ## Loans and returns
 
@@ -220,6 +231,68 @@ section shows how many books are filed under it.
 A section that still holds books cannot be deleted; the message says how many
 stand in the way. Move those books to another section first, by editing each
 one, and then the section can go.
+
+## Issuing a book at the desk
+
+**Issue a book**, at the top right of the desk, lends a title to a member who
+is standing in front of you.
+
+Type into **Member** and the list narrows as you go: only active members
+appear, so a suspended account and your own staff account are simply not
+offered. Type into **Title** and the same happens, limited to titles with a
+copy on the shelf.
+
+Both fields must match something from the list. Typing a name that resembles a
+member's but is not one is refused beside the field rather than being sent as
+a guess, because the one thing worse than failing to issue a book is issuing
+it to the wrong person.
+
+The loan is created in the **member's** name, not yours, with the ordinary
+fourteen-day period, and the confirmation says when it is due back. The same
+rules apply as when a member borrows for themselves, and a refusal names them:
+*Ada Lovelace has 1 overdue item. They must return it before borrowing
+anything else.*
+
+## Members
+
+The **Members** tab is the register. Each row shows when the account joined,
+how many items it has out, how many are overdue and what it has been charged.
+Rows with something overdue are tinted, so the list can be scanned.
+
+Search covers names and email addresses. The filters narrow by role —
+members, library staff or everyone — and by whether the account is active or
+suspended, and the ordering can put the heaviest borrowers or the largest
+charges at the top.
+
+**Open** shows one member's record: their figures, and every loan they have
+ever had with its state and fine. It is the quickest answer to "what has this
+person got out?".
+
+Two actions sit under that record.
+
+**Suspend account** stops someone borrowing or signing in. It takes effect on
+their very next action, not when their session expires, and their history is
+kept — nothing about an account is ever deleted. **Restore account** undoes
+it. A suspended account is marked in the register.
+
+**Make library staff** promotes a member, and gives them everything described
+in this half of the guide, including the ability to suspend other accounts.
+**Make an ordinary member** reverses it. Both ask first, and both are recorded.
+
+Two changes are refused. You cannot suspend or demote **your own** account,
+which would end your session in the middle of what you were doing; ask another
+librarian. And the **last active librarian** cannot be suspended or demoted by
+anyone, because the library would then have nobody able to administer it.
+
+## Activity
+
+The **Activity** tab is the record of who did what: every change to the
+catalogue, every loan issued or returned, and every change to an account, with
+the name of the person who made it and when.
+
+The record is append-only. Nothing on the page can edit or remove an entry,
+and an entry outlives the account that made it — if a user is deleted, their
+actions remain, attributed to a removed account.
 
 ---
 

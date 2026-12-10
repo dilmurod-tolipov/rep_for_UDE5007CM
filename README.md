@@ -26,7 +26,7 @@ commit history for how the system evolved.
 | REST API (books, categories, loans) | in place |
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
-| Automated tests | 139 Jest and Supertest tests, ~90% statement coverage of `src/` |
+| Automated tests | 165 Jest and Supertest tests, ~90% statement coverage of `src/` |
 | Cloud deployment | Live at [rep-for-ude-5007-cm.vercel.app](https://rep-for-ude-5007-cm.vercel.app) |
 
 ## Documentation
@@ -921,6 +921,7 @@ scripts/
   copy-vendor.js   copies Bootstrap into public/vendor for the static host
   seed.js          loads the sample catalogue
   seed-users.js    creates the demo accounts with hashed passwords
+  seed-demo.js     members, loans and history, so the desk has something to show
 public/            static frontend assets, served from the edge in production
 api/
   index.js         Vercel entry point: exports the Express app as a handler
@@ -936,7 +937,8 @@ docs/
 tests/
   setup/           test environment guards, schema build, per-test reset
   helpers/         fixtures and a Supertest sign-in helper
-  *.test.js        one suite per area: auth, books, categories, loans, security
+  *.test.js        one suite per area: auth, books, categories, loans,
+                   members, security, health
 ```
 
 ## Licence

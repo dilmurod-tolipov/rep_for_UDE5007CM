@@ -71,7 +71,7 @@ the bearer token — so a test can exercise either.
 
 ## Coverage
 
-139 tests across six suites. All pass.
+165 tests across seven suites. All pass.
 
 | Suite | Tests | Area |
 | --- | --- | --- |
@@ -148,6 +148,27 @@ anyone's.
 Authorisation per record: `/api/loans/my` shows only the caller's loans;
 `/api/loans/:id` gives a member `403` on someone else's; `/api/loans` is
 librarian-only.
+
+### Members and administration (26)
+
+The register, and the actions that change an account. Most of it is about who
+may call these endpoints: a member reading `GET /api/users` would be reading
+the whole register with everybody's email address, so that is tested as a 403
+rather than assumed.
+
+The rest covers what the API refuses. A librarian cannot suspend or demote
+their own account, and the last active librarian cannot be suspended by
+anyone. A suspension is tested for when it bites, not just that the column
+changed: the member is signed in and working, is suspended by another
+session, and their next request fails with 401 on a token that is still
+valid — the point being that authorisation is re-read rather than trusted.
+
+Desk checkout is tested in the loans suite, where the rest of the borrowing
+rules are: that a librarian may issue to a named member, that the audit entry
+records the librarian and not the borrower, that issuing to a member of staff
+or to a suspended account is refused, that omitting the member is a 422 rather
+than a quiet loan on the librarian's own ticket, and that a refusal a
+librarian reads names the member instead of saying "you".
 
 ### Security (21)
 

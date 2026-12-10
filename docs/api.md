@@ -25,6 +25,8 @@ is in the [README](../README.md#api).
   - [Books](#get-apibooks)
   - [Categories](#get-apicategories)
   - [Loans](#post-apiloans)
+  - [Members](#get-apiusers)
+  - [Activity](#get-apiaudit)
 
 ## Authentication
 
@@ -521,7 +523,10 @@ section before the one holding them can be deleted.
 
 ## `POST /api/loans`
 
-Borrows a copy. **Any signed-in user.**
+Takes a copy off the shelf. **Any signed-in user**, but it means two different
+things depending on who is asking.
+
+A **member** borrows for themselves:
 
 ```http
 POST /api/loans
@@ -531,10 +536,22 @@ Content-Type: application/json
 { "bookId": 7 }
 ```
 
+A **librarian** issues to a member at the desk, and must say which one:
+
+```http
+POST /api/loans
+Content-Type: application/json
+
+{ "bookId": 7, "userId": 12 }
+```
+
 | Field | Rules |
 | --- | --- |
 | `bookId` | Required. Positive integer |
-| `userId` | **Must not be sent.** Who is borrowing comes from the token; sending it is `422` |
+| `userId` | **Member: must not be sent** — who is borrowing comes from the token, and sending it is `422`. **Librarian: required** — staff do not borrow on their own ticket, and omitting it is `422` |
+
+A librarian issuing to another librarian is `409`, and so is issuing to a
+suspended account. A `userId` that matches nobody is `404`.
 
 ```json
 {
@@ -559,9 +576,16 @@ Each `409` has its own message:
 | Something of theirs is overdue | *You have 1 overdue item. Please return it before borrowing anything else.* |
 | They are at the limit | *You already have 5 items on loan, which is the limit of 5.* |
 | No copy is free | *Every copy of this title is currently on loan.* |
+| Issued to a member of staff | *Library staff do not borrow on their own ticket. Issue this to a member instead.* |
+| Issued to a suspended account | *Ada Lovelace's account is suspended, so nothing can be issued to it.* |
 
 The order matters: an overdue item blocks borrowing before availability is even
 considered.
+
+When a librarian is issuing, the first three messages are rewritten in the
+third person and name the member — *Ada Lovelace has 1 overdue item. They must
+return it before borrowing anything else.* The librarian is the one reading
+the message, so "you" would be about the wrong person.
 
 ---
 
@@ -659,6 +683,149 @@ One loan. **The borrower, or any librarian.**
 
 ---
 
+## `GET /api/users`
+
+The member register. **Librarian only** — this is a list of real people and
+their email addresses, so it is not reachable by the members it describes.
+
+| Query | Default | Notes |
+| --- | --- | --- |
+| `q` | — | Matches name or email. `%` and `_` are treated as text |
+| `role` | `all` | `member`, `librarian` or `all` |
+| `status` | `all` | `active`, `suspended` or `all` |
+| `sort` | `name:asc` | `name`, `joined`, `onloan`, `overdue`, `owed`, each with a direction. An unrecognised value is `422`, never interpolated into the query |
+| `page`, `pageSize` | `1`, `20` | `pageSize` at most 100 |
+
+```json
+{
+  "members": [
+    {
+      "id": 12, "fullName": "Ada Lovelace", "email": "ada@library.test",
+      "role": "member", "isActive": true, "joinedAt": "2026-03-04T10:12:00.000Z",
+      "openLoans": 2, "overdueLoans": 1, "totalLoans": 9,
+      "finesCharged": { "cents": 275, "formatted": "$2.75" }
+    }
+  ],
+  "pagination": { "page": 1, "pageSize": 20, "total": 16, "totalPages": 1, "hasNext": false, "hasPrevious": false }
+}
+```
+
+The borrowing figures are aggregated in the same statement that fetches the
+page, and the total comes from a window function, so a register of any size is
+one query rather than one per member plus a count.
+
+A password hash is never returned: every query but the login lookup selects a
+fixed list of columns that does not include it.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The page |
+| `401` | Not signed in |
+| `403` | Signed in as a member |
+| `422` | A bad filter or sort |
+
+---
+
+## `GET /api/users/:id`
+
+One account with its whole borrowing history. **Librarian only.**
+
+```json
+{
+  "member": { "id": 12, "fullName": "Ada Lovelace", "...": "as above" },
+  "summary": { "openLoans": 2, "overdueLoans": 1, "finesCharged": { "...": "" }, "finesAccruing": { "...": "" } },
+  "loans": [ { "id": 47, "book": { "...": "" }, "isOpen": true, "isOverdue": true, "daysOverdue": 3 } ]
+}
+```
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The record |
+| `401` / `403` | Not signed in / not staff |
+| `404` | No account has that id |
+
+---
+
+## `PATCH /api/users/:id`
+
+Suspends, restores or re-roles an account. **Librarian only.**
+
+```http
+PATCH /api/users/12
+Content-Type: application/json
+
+{ "isActive": false }
+```
+
+| Field | Rules |
+| --- | --- |
+| `isActive` | Optional boolean. `false` suspends, `true` restores |
+| `role` | Optional, `member` or `librarian` |
+
+At least one of the two is required; neither a name, an email nor a password
+can be changed here. Those belong to the account holder, not to the desk.
+
+Nothing is deleted. Suspension sets `is_active` false, which authentication
+checks on **every** request rather than trusting the token, so access ends on
+the suspended account's next call. Borrowing history is kept.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | `{ "member": { ... } }`, the account as it now stands |
+| `401` / `403` | Not signed in / not staff |
+| `404` | No account has that id |
+| `409` | A refusal that protects the system — below |
+| `422` | Bad field, or an empty change |
+
+Two `409`s exist so that the library cannot be locked out of itself:
+
+| Situation | Message |
+| --- | --- |
+| A librarian suspending or demoting themselves | *You cannot suspend or demote your own account. Ask another librarian to do it.* |
+| The last active librarian | *This is the only active librarian. Promote another member before changing this account.* |
+
+Both are enforced in the controller rather than the interface, so an API
+client meets them too.
+
+---
+
+## `GET /api/audit`
+
+The trail of privileged actions, newest first. **Librarian only.**
+
+| Query | Default | Notes |
+| --- | --- | --- |
+| `limit` | `50` | 1 to 200 |
+
+```json
+{
+  "entries": [
+    {
+      "id": 142, "action": "loan.issue", "entity": "loan", "entityId": 47,
+      "details": { "bookId": 7, "dueAt": "2026-12-25T09:00:00.000Z", "issuedTo": "ada@library.test" },
+      "at": "2026-12-11T09:00:00.000Z", "by": "Layla Karimova"
+    }
+  ]
+}
+```
+
+`by` is the acting user, which for a desk issue is the librarian and not the
+borrower: the trail answers "who did this". It is `null` when the account that
+acted has since been deleted — the foreign key is `ON DELETE SET NULL`, so the
+record outlives the user.
+
+Actions recorded: `book.create`, `book.update`, `book.delete`,
+`category.create`, `category.update`, `category.delete`, `loan.borrow`,
+`loan.issue`, `loan.return`, `user.suspend`, `user.restore`, `user.role`.
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The entries |
+| `401` / `403` | Not signed in / not staff |
+| `422` | `limit` out of range |
+
+---
+
 ## Trying it with `curl`
 
 ```bash
@@ -685,7 +852,9 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/loans/my
 ## Audit trail
 
 Every privileged write — creating, updating or deleting a book or a section,
-borrowing, returning — appends a row to `audit_log` recording the acting user,
-the action, the entity and a small JSON summary. The table is append-only and
-is not exposed through the API. A failure to write an audit row is logged but
-never aborts the action it describes.
+borrowing, issuing, returning, and any change to an account — appends a row to
+`audit_log` recording the acting user, the action, the entity and a small JSON
+summary. The table is append-only: `GET /api/audit` reads it back for staff,
+and no endpoint edits or removes an entry. A failure to write an audit row is
+logged but never aborts the action it describes, because losing the record of
+a return is better than refusing to accept the book.
