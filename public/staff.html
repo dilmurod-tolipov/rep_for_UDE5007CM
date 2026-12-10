@@ -59,7 +59,7 @@
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
               <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
               <li class="nav-item"><a class="nav-link" href="/catalogue.html">Catalogue</a></li>
-              <li class="nav-item d-none" data-auth="member librarian">
+              <li class="nav-item d-none" data-auth="member">
                 <a class="nav-link" href="/my-loans.html">My loans</a>
               </li>
               <li class="nav-item d-none" data-auth="librarian">
@@ -101,7 +101,10 @@
             <p class="text-secondary mb-0" id="staff-intro">Loading the library&rsquo;s figures&hellip;</p>
           </div>
           <div class="col-lg-4 text-lg-end">
-            <button class="btn btn-accent" type="button" id="add-book">Add a title</button>
+            <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+              <button class="btn btn-outline-accent" type="button" id="add-book">Add a title</button>
+              <button class="btn btn-accent" type="button" id="issue-loan">Issue a book</button>
+            </div>
           </div>
         </div>
 
@@ -111,29 +114,35 @@
         <section class="mb-4" aria-labelledby="stats-heading">
           <h2 class="visually-hidden" id="stats-heading">Library at a glance</h2>
 
-          <div class="row g-3">
-            <div class="col-6 col-lg-3">
+          <div class="row row-cols-2 row-cols-lg-5 g-3">
+            <div class="col">
               <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="titles">&mdash;</p>
                 <p class="lms-stat-label mb-0">Titles catalogued</p>
               </div>
             </div>
-            <div class="col-6 col-lg-3">
+            <div class="col">
+              <div class="lms-stat h-100">
+                <p class="lms-stat-value mb-1" data-stat="members">&mdash;</p>
+                <p class="lms-stat-label mb-0">Members registered</p>
+              </div>
+            </div>
+            <div class="col">
               <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="open">&mdash;</p>
                 <p class="lms-stat-label mb-0">Out on loan</p>
               </div>
             </div>
-            <div class="col-6 col-lg-3">
+            <div class="col">
               <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="overdue">&mdash;</p>
                 <p class="lms-stat-label mb-0">Overdue</p>
               </div>
             </div>
-            <div class="col-6 col-lg-3">
+            <div class="col">
               <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="charged">&mdash;</p>
-                <p class="lms-stat-label mb-0">Fines charged to date</p>
+                <p class="lms-stat-label mb-0">Fines charged</p>
               </div>
             </div>
           </div>
@@ -181,6 +190,34 @@
               aria-selected="false"
             >
               Sections
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="members-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#members-panel"
+              type="button"
+              role="tab"
+              aria-controls="members-panel"
+              aria-selected="false"
+            >
+              Members
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button
+              class="nav-link"
+              id="activity-tab"
+              data-bs-toggle="tab"
+              data-bs-target="#activity-panel"
+              type="button"
+              role="tab"
+              aria-controls="activity-panel"
+              aria-selected="false"
+            >
+              Activity
             </button>
           </li>
         </ul>
@@ -301,6 +338,70 @@
               </div>
             </div>
           </div>
+
+          <!-- Members -------------------------------------------------- -->
+          <div class="tab-pane fade" id="members-panel" role="tabpanel" aria-labelledby="members-tab" tabindex="0">
+            <form class="row g-3 align-items-end mb-3" id="member-filters" role="search" aria-label="Filter members">
+              <div class="col-sm-6 col-lg-4">
+                <label class="form-label" for="member-q">Search</label>
+                <input class="form-control" type="search" id="member-q" name="member-q" placeholder="Name or email" autocomplete="off" />
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="member-role">Role</label>
+                <select class="form-select" id="member-role" name="member-role">
+                  <option value="all">Everyone</option>
+                  <option value="member">Members</option>
+                  <option value="librarian">Library staff</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="member-status">Account</label>
+                <select class="form-select" id="member-status" name="member-status">
+                  <option value="all">Any</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="member-sort">Order by</label>
+                <select class="form-select" id="member-sort" name="member-sort">
+                  <option value="name:asc">Name, A to Z</option>
+                  <option value="joined:desc">Joined, newest first</option>
+                  <option value="joined:asc">Joined, oldest first</option>
+                  <option value="onloan:desc">Most on loan</option>
+                  <option value="overdue:desc">Most overdue</option>
+                  <option value="owed:desc">Most charged</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-1">
+                <button class="btn btn-outline-secondary w-100" type="reset" id="clear-member-filters">Clear</button>
+              </div>
+            </form>
+
+            <p class="text-secondary small" id="members-summary" role="status" aria-live="polite"></p>
+
+            <div id="members-results" aria-busy="true"></div>
+
+            <nav class="mt-4 d-none" id="members-pagination-nav" aria-label="Member pages">
+              <ul class="pagination justify-content-center mb-0" id="members-pagination"></ul>
+            </nav>
+          </div>
+
+          <!-- Activity ------------------------------------------------- -->
+          <div class="tab-pane fade" id="activity-panel" role="tabpanel" aria-labelledby="activity-tab" tabindex="0">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+              <div>
+                <h2 class="h5 mb-1">Recent activity</h2>
+                <p class="text-secondary small mb-0">
+                  Every change to the catalogue, to a loan and to an account is recorded here,
+                  with who made it. The record is append-only: nothing on this page can edit it.
+                </p>
+              </div>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="refresh-activity">Refresh</button>
+            </div>
+
+            <div id="activity-results" aria-busy="true"></div>
+          </div>
         </div>
       </div>
     </main>
@@ -316,6 +417,89 @@
         </p>
       </div>
     </footer>
+
+    <!-- Issue a book at the desk --------------------------------------- -->
+    <div class="modal fade" id="issue-modal" tabindex="-1" aria-labelledby="issue-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="issue-modal-title">Issue a book</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="issue-form-message"></div>
+
+            <form id="issue-form" novalidate>
+              <div class="mb-3">
+                <label class="form-label" for="issue-member">Member</label>
+                <input
+                  class="form-control"
+                  type="search"
+                  id="issue-member"
+                  name="memberSearch"
+                  list="issue-member-options"
+                  placeholder="Start typing a name or email"
+                  autocomplete="off"
+                  required
+                />
+                <datalist id="issue-member-options"></datalist>
+                <p class="form-text mb-0" id="issue-member-hint">
+                  Suspended accounts and library staff cannot be issued to.
+                </p>
+                <p class="invalid-feedback mb-0" data-error-for="memberSearch"></p>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label" for="issue-book">Title</label>
+                <input
+                  class="form-control"
+                  type="search"
+                  id="issue-book"
+                  name="bookSearch"
+                  list="issue-book-options"
+                  placeholder="Start typing a title, author or ISBN"
+                  autocomplete="off"
+                  required
+                />
+                <datalist id="issue-book-options"></datalist>
+                <p class="form-text mb-0" id="issue-book-hint">Only titles with a copy on the shelf are listed.</p>
+                <p class="invalid-feedback mb-0" data-error-for="bookSearch"></p>
+              </div>
+
+              <p class="text-secondary small mb-0" id="issue-terms"></p>
+            </form>
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+            <button class="btn btn-accent" type="submit" form="issue-form" id="issue-submit">Issue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- One member's record -------------------------------------------- -->
+    <div class="modal fade" id="member-modal" tabindex="-1" aria-labelledby="member-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="member-modal-title">Member</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <div id="member-modal-message"></div>
+            <div id="member-modal-body" aria-busy="true"></div>
+          </div>
+
+          <div class="modal-footer justify-content-between">
+            <div class="d-flex flex-wrap gap-2" id="member-modal-actions"></div>
+            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Add or edit a title -------------------------------------------- -->
     <div class="modal fade" id="book-modal" tabindex="-1" aria-labelledby="book-modal-title" aria-hidden="true">

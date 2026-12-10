@@ -114,9 +114,14 @@ export async function initSession() {
  *
  * @param {object} [options]
  * @param {'member'|'librarian'} [options.role] also require this role
+ * @param {string} [options.wrongRoleGoesTo] where to send the wrong role
+ *   instead of the forbidden page. A member at the staff desk is genuinely
+ *   forbidden; a librarian on the member pages is not, they are just in the
+ *   wrong place, and saying "access denied" to the person who administers
+ *   the system would be nonsense.
  * @returns {Promise<object|null>} the user, or null when redirecting
  */
-export async function requireUser({ role } = {}) {
+export async function requireUser({ role, wrongRoleGoesTo } = {}) {
   const user = await currentUser();
 
   if (!user) {
@@ -126,7 +131,7 @@ export async function requireUser({ role } = {}) {
   }
 
   if (role && user.role !== role) {
-    window.location.replace('/forbidden.html');
+    window.location.replace(wrongRoleGoesTo || '/forbidden.html');
     return null;
   }
 

@@ -377,8 +377,10 @@ async function loadAll() {
 
 async function start() {
   // Signed out, this page has nothing to show; requireUser sends the visitor
-  // to sign in and brings them back here afterwards.
-  const user = await requireUser();
+  // to sign in and brings them back here afterwards. Staff are sent to the
+  // desk instead: they hold no ticket, so this page would only ever show
+  // them an empty list, and the work they came to do is over there.
+  const user = await requireUser({ role: 'member', wrongRoleGoesTo: '/staff.html' });
   if (!user) return;
 
   const payload = await loadAll();

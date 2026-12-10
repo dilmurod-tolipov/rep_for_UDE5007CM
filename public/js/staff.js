@@ -28,6 +28,7 @@ import { returnFocusOnClose } from './dialog.js';
 
 const LOANS_PAGE_SIZE = 10;
 const BOOKS_PAGE_SIZE = 10;
+const MEMBERS_PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /* Loans tab */
@@ -49,6 +50,20 @@ const booksResults = document.querySelector('#books-results');
 const booksSummary = document.querySelector('#books-summary');
 const booksNav = document.querySelector('#books-pagination-nav');
 const booksPagination = document.querySelector('#books-pagination');
+
+/* Members tab */
+const memberFilters = document.querySelector('#member-filters');
+const memberQuery = document.querySelector('#member-q');
+const memberRole = document.querySelector('#member-role');
+const memberStatus = document.querySelector('#member-status');
+const memberSort = document.querySelector('#member-sort');
+const membersResults = document.querySelector('#members-results');
+const membersSummary = document.querySelector('#members-summary');
+const membersNav = document.querySelector('#members-pagination-nav');
+const membersPagination = document.querySelector('#members-pagination');
+
+/* Activity tab */
+const activityResults = document.querySelector('#activity-results');
 
 /* Sections tab */
 const sectionForm = document.querySelector('#section-form');
@@ -73,8 +88,26 @@ const confirmTitle = document.querySelector('#confirm-modal-title');
 const confirmBody = document.querySelector('#confirm-modal-body');
 const confirmOk = document.querySelector('#confirm-modal-ok');
 
+const issueModalElement = document.querySelector('#issue-modal');
+const issueForm = document.querySelector('#issue-form');
+const issueFormMessage = document.querySelector('#issue-form-message');
+const issueSubmit = document.querySelector('#issue-submit');
+const issueMemberInput = document.querySelector('#issue-member');
+const issueMemberOptions = document.querySelector('#issue-member-options');
+const issueBookInput = document.querySelector('#issue-book');
+const issueBookOptions = document.querySelector('#issue-book-options');
+const issueTerms = document.querySelector('#issue-terms');
+
+const memberModalElement = document.querySelector('#member-modal');
+const memberModalTitle = document.querySelector('#member-modal-title');
+const memberModalBody = document.querySelector('#member-modal-body');
+const memberModalMessage = document.querySelector('#member-modal-message');
+const memberModalActions = document.querySelector('#member-modal-actions');
+
 const bookModal = new bootstrap.Modal(bookModalElement);
 const confirmModal = new bootstrap.Modal(confirmModalElement);
+const issueModal = new bootstrap.Modal(issueModalElement);
+const memberModal = new bootstrap.Modal(memberModalElement);
 returnFocusOnClose(bookModalElement);
 returnFocusOnClose(confirmModalElement);
 
@@ -263,7 +296,7 @@ function setStat(name, value) {
  * pagination reports. Nothing is counted twice, and no separate stats endpoint
  * is needed.
  */
-function renderStats({ summary, titles }) {
+function renderStats({ summary, titles, members }) {
   if (summary) {
     setStat('open', String(summary.openLoans));
     setStat('overdue', String(summary.overdueLoans));
@@ -275,6 +308,7 @@ function renderStats({ summary, titles }) {
   }
 
   if (titles !== undefined) setStat('titles', String(titles));
+  if (members !== undefined) setStat('members', String(members));
 }
 
 /* -------------------------------------------------------------------------
@@ -1121,6 +1155,638 @@ function wireBookFilters() {
   });
 }
 
+/* -------------------------------------------------------------------------
+ * Members
+ *
+ * The register is the one list here that is about people rather than books,
+ * and the only one carrying an action that takes someone's access away. Two
+ * habits follow from that. Nothing is deleted: an account is suspended, which
+ * is reversible and keeps the borrowing history a library has to retain. And
+ * every refusal is the server's own: this page does not try to work out which
+ * account may be suspended, because the rule that protects the last librarian
+ * has to hold for an API client too.
+ * ---------------------------------------------------------------------- */
+
+let membersPage = 1;
+
+/** A badge reading the state of an account. */
+function accountBadge(member) {
+  const badge = document.createElement('span');
+  badge.className = 'badge';
+
+  if (!member.isActive) {
+    badge.classList.add('lms-badge-overdue');
+    badge.textContent = 'Suspended';
+    return badge;
+  }
+
+  if (member.role === 'librarian') {
+    badge.classList.add('lms-badge-due-soon');
+    badge.textContent = 'Librarian';
+    return badge;
+  }
+
+  badge.classList.add('lms-badge-available');
+  badge.textContent = 'Member';
+  return badge;
+}
+
+function renderMembers(members) {
+  membersResults.removeAttribute('aria-busy');
+  membersResults.replaceChildren();
+
+  if (members.length === 0) {
+    showEmpty(
+      membersResults,
+      'No accounts match these filters.',
+      'Try a different search, or clear the filters.',
+    );
+    return;
+  }
+
+  const { wrapper, body } = buildTable([
+    'Member',
+    'Joined',
+    { text: 'On loan', className: 'text-end' },
+    { text: 'Overdue', className: 'text-end' },
+    { text: 'Charged', className: 'text-end' },
+    'Account',
+    { text: 'Actions', hidden: true },
+  ]);
+
+  for (const member of members) {
+    const row = document.createElement('tr');
+    if (member.overdueLoans > 0) row.classList.add('lms-row-overdue');
+
+    const who = document.createElement('th');
+    who.scope = 'row';
+    who.className = 'fw-semibold';
+    const name = document.createElement('span');
+    name.className = 'd-block';
+    name.textContent = member.fullName;
+    const email = document.createElement('span');
+    email.className = 'small text-secondary fw-normal';
+    email.textContent = member.email;
+    who.append(name, email);
+    row.append(who);
+
+    cell(row, formatDate(member.joinedAt), { className: 'text-secondary' });
+    cell(row, String(member.openLoans), { className: 'text-end' });
+
+    const overdue = document.createElement('td');
+    overdue.className = 'text-end';
+    if (member.overdueLoans > 0) overdue.classList.add('text-danger', 'fw-semibold');
+    overdue.textContent = String(member.overdueLoans);
+    row.append(overdue);
+
+    cell(row, member.finesCharged.formatted, { className: 'text-end' });
+    cell(row, accountBadge(member));
+
+    const actions = document.createElement('td');
+    actions.className = 'text-end text-nowrap';
+
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.className = 'btn btn-outline-secondary btn-sm';
+    view.textContent = 'Open';
+    view.setAttribute('aria-label', `Open the record for ${member.fullName}`);
+    view.addEventListener('click', () => openMember(member.id));
+    actions.append(view);
+
+    row.append(actions);
+    body.append(row);
+  }
+
+  membersResults.append(wrapper);
+}
+
+async function loadMembers() {
+  showSkeleton(membersResults, 4);
+
+  try {
+    const payload = await get('/users', {
+      query: {
+        q: memberQuery.value.trim(),
+        role: memberRole.value,
+        status: memberStatus.value,
+        sort: memberSort.value,
+        page: membersPage,
+        pageSize: MEMBERS_PAGE_SIZE,
+      },
+    });
+
+    renderMembers(payload.members);
+
+    // As with the catalogue, the headline figure counts the register and not
+    // the current search, so it is only set from an unfiltered listing.
+    if (!memberListIsFiltered()) renderStats({ members: payload.pagination.total });
+
+    const { total } = payload.pagination;
+    membersSummary.textContent =
+      total === 0 ? 'No accounts found.' : `${total} ${total === 1 ? 'account' : 'accounts'}.`;
+
+    renderPagination(membersPagination, membersNav, payload.pagination, (page) => {
+      membersPage = page;
+      loadMembers();
+    });
+  } catch (error) {
+    membersResults.removeAttribute('aria-busy');
+    showAlert('#staff-message', error.message, 'danger');
+  }
+}
+
+/** True while the register is showing a subset rather than all of it. */
+function memberListIsFiltered() {
+  return Boolean(
+    memberQuery.value.trim() || memberRole.value !== 'all' || memberStatus.value !== 'all',
+  );
+}
+
+/** The register count on its own, for after a change made under a filter. */
+async function refreshMemberCount() {
+  if (!memberListIsFiltered()) return;
+
+  try {
+    const payload = await get('/users', { query: { page: 1, pageSize: 1 } });
+    renderStats({ members: payload.pagination.total });
+  } catch {
+    // A convenience figure; its failure must not bury the message about the
+    // change that just succeeded.
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * One member's record
+ * ---------------------------------------------------------------------- */
+
+let openMemberId = null;
+
+/** A labelled figure for the member dialog. */
+function miniStat(label, value, { danger = false } = {}) {
+  const column = document.createElement('div');
+  column.className = 'col-6 col-md-3';
+
+  const box = document.createElement('div');
+  box.className = 'lms-stat h-100';
+  if (danger) box.classList.add('lms-stat-alert');
+
+  const figure = document.createElement('p');
+  figure.className = 'lms-stat-value mb-1';
+  figure.textContent = value;
+
+  const caption = document.createElement('p');
+  caption.className = 'lms-stat-label mb-0';
+  caption.textContent = label;
+
+  box.append(figure, caption);
+  column.append(box);
+  return column;
+}
+
+function renderMemberRecord({ member, summary, loans }) {
+  memberModalTitle.textContent = member.fullName;
+  memberModalBody.removeAttribute('aria-busy');
+  memberModalBody.replaceChildren();
+
+  const identity = document.createElement('p');
+  identity.className = 'text-secondary mb-3';
+  identity.textContent = `${member.email} · joined ${formatDate(member.joinedAt)}`;
+  memberModalBody.append(identity, accountBadge(member));
+
+  const figures = document.createElement('div');
+  figures.className = 'row g-3 my-1';
+  figures.append(
+    miniStat('On loan now', String(summary.openLoans)),
+    miniStat('Overdue', String(summary.overdueLoans), { danger: summary.overdueLoans > 0 }),
+    miniStat('Owed if returned today', summary.finesAccruing.formatted),
+    miniStat('Charged to date', summary.finesCharged.formatted),
+  );
+  memberModalBody.append(figures);
+
+  const heading = document.createElement('h3');
+  heading.className = 'h6 mt-4 mb-2';
+  heading.textContent = 'Borrowing history';
+  memberModalBody.append(heading);
+
+  if (loans.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'text-secondary mb-0';
+    none.textContent = 'This account has never borrowed anything.';
+    memberModalBody.append(none);
+    return;
+  }
+
+  const { wrapper, body } = buildTable([
+    'Title',
+    'Borrowed',
+    'Due',
+    'State',
+    { text: 'Fine', className: 'text-end' },
+  ]);
+
+  for (const loan of loans) {
+    const row = document.createElement('tr');
+    if (loan.isOverdue) row.classList.add('lms-row-overdue');
+
+    const title = document.createElement('th');
+    title.scope = 'row';
+    title.className = 'fw-semibold';
+    title.textContent = loan.book.title;
+    row.append(title);
+
+    cell(row, formatDate(loan.borrowedAt), { className: 'text-secondary' });
+    cell(row, formatDate(loan.dueAt), { className: 'text-secondary' });
+    cell(row, loanStateBadge(loan));
+
+    const fine = loan.isOpen ? loan.accruingFineCents : loan.fineCents;
+    cell(row, fine > 0 ? formatMoney(fine) : '—', { className: 'text-end' });
+
+    body.append(row);
+  }
+
+  memberModalBody.append(wrapper);
+}
+
+/** The buttons under a member's record, which depend on what they are. */
+function renderMemberActions(member) {
+  memberModalActions.replaceChildren();
+
+  const suspend = document.createElement('button');
+  suspend.type = 'button';
+  suspend.className = member.isActive ? 'btn btn-outline-danger' : 'btn btn-outline-accent';
+  suspend.textContent = member.isActive ? 'Suspend account' : 'Restore account';
+  suspend.addEventListener('click', () => changeAccount(member, { isActive: !member.isActive }, suspend));
+
+  const role = document.createElement('button');
+  role.type = 'button';
+  role.className = 'btn btn-outline-secondary';
+  role.textContent = member.role === 'librarian' ? 'Make an ordinary member' : 'Make library staff';
+  role.addEventListener('click', () =>
+    changeAccount(member, { role: member.role === 'librarian' ? 'member' : 'librarian' }, role),
+  );
+
+  memberModalActions.append(suspend, role);
+}
+
+async function openMember(id) {
+  openMemberId = id;
+  memberModalTitle.textContent = 'Member';
+  memberModalActions.replaceChildren();
+  clearAlert(memberModalMessage);
+  showSkeleton(memberModalBody, 3);
+  memberModal.show();
+
+  try {
+    const payload = await get(`/users/${id}`);
+
+    // The dialog may have been closed, or another member opened, while this
+    // request was in flight.
+    if (openMemberId !== id) return;
+
+    renderMemberRecord(payload);
+    renderMemberActions(payload.member);
+  } catch (error) {
+    memberModalBody.removeAttribute('aria-busy');
+    memberModalBody.replaceChildren();
+    showAlert(memberModalMessage, error.message, 'danger');
+  }
+}
+
+/**
+ * Suspends, restores or re-roles an account.
+ *
+ * Both changes are asked about first. Suspending ends someone's access on
+ * their very next request, and promoting hands over the keys to the
+ * catalogue; neither should happen on a misplaced click.
+ */
+async function changeAccount(member, change, button) {
+  const suspending = change.isActive === false;
+  const promoting = change.role === 'librarian';
+  const demoting = change.role === 'member';
+
+  let question;
+
+  if (suspending) {
+    question = {
+      title: 'Suspend this account?',
+      message:
+        `${member.fullName} will be signed out on their next request and will not be able ` +
+        'to sign in or borrow. Their borrowing history is kept, and the account can be ' +
+        'restored at any time.',
+      action: 'Suspend',
+    };
+  } else if (change.isActive === true) {
+    question = {
+      title: 'Restore this account?',
+      message: `${member.fullName} will be able to sign in and borrow again.`,
+      action: 'Restore',
+    };
+  } else if (promoting) {
+    question = {
+      title: 'Make this member library staff?',
+      message:
+        `${member.fullName} will be able to add, edit and delete titles, see every member's ` +
+        'borrowing, and suspend accounts. This is recorded in the activity log.',
+      action: 'Promote',
+    };
+  } else {
+    question = {
+      title: 'Remove staff access?',
+      message:
+        `${member.fullName} will lose the desk and become an ordinary member. ` +
+        'This is recorded in the activity log.',
+      action: 'Demote',
+    };
+  }
+
+  const confirmed = await askToConfirm(question);
+  if (!confirmed) return;
+
+  clearAlert(memberModalMessage);
+  setBusy(button, true, 'Saving…');
+
+  try {
+    const payload = await patch(`/users/${member.id}`, change);
+
+    // Re-read the record rather than patching the dialog by hand: the
+    // response carries the account, but the figures and history beside it
+    // come from other queries, and two sources of truth on one screen is how
+    // a stale number gets shown to the person who just changed it. The
+    // message goes up after the reload, which clears the message area.
+    await openMember(member.id);
+
+    showAlert(
+      memberModalMessage,
+      suspending || demoting
+        ? `${payload.member.fullName}'s access has been reduced.`
+        : `${payload.member.fullName}'s account has been updated.`,
+      'success',
+    );
+
+    // The row behind the dialog, and the activity trail, both moved.
+    await Promise.all([loadMembers(), refreshMemberCount(), loadActivity()]);
+  } catch (error) {
+    setBusy(button, false);
+    showAlert(memberModalMessage, error.message, error.status === 409 ? 'warning' : 'danger');
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Activity
+ * ---------------------------------------------------------------------- */
+
+/** Plain English for the action codes the audit trail stores. */
+const ACTION_WORDS = {
+  'book.create': 'added a title',
+  'book.update': 'edited a title',
+  'book.delete': 'removed a title',
+  'category.create': 'added a section',
+  'category.update': 'renamed a section',
+  'category.delete': 'removed a section',
+  'loan.borrow': 'borrowed a book',
+  'loan.issue': 'issued a book at the desk',
+  'loan.return': 'took a book back',
+  'user.suspend': 'suspended an account',
+  'user.restore': 'restored an account',
+  'user.role': 'changed an account\u2019s role',
+};
+
+/**
+ * The details column is a free-form JSON document written by whichever
+ * endpoint recorded the entry, so it is rendered as plain key-value text
+ * rather than interpreted. Anything unrecognised still shows something
+ * useful, and nothing inside it can become markup.
+ */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T/;
+
+/** Turns one detail value into something readable at a glance. */
+function describeValue(value) {
+  if (value === null) return 'none';
+  if (typeof value === 'object') return JSON.stringify(value);
+  // A due date is stored as an ISO instant, which is right for a record and
+  // unreadable in a table.
+  if (typeof value === 'string' && ISO_DATE.test(value)) return formatDate(value);
+  return String(value);
+}
+
+/** Words for the keys the endpoints happen to record. */
+const DETAIL_WORDS = {
+  dueAt: 'due',
+  issuedTo: 'to',
+  bookId: 'book',
+  fineCents: 'fine',
+  from: 'from',
+  to: 'to',
+};
+
+function describeDetails(details) {
+  if (!details || typeof details !== 'object') return '';
+
+  return Object.entries(details)
+    .map(([key, value]) => `${DETAIL_WORDS[key] || key} ${describeValue(value)}`)
+    .join(' · ');
+}
+
+function renderActivity(entries) {
+  activityResults.removeAttribute('aria-busy');
+  activityResults.replaceChildren();
+
+  if (entries.length === 0) {
+    showEmpty(
+      activityResults,
+      'Nothing has been recorded yet.',
+      'Adding a title or issuing a book will appear here.',
+    );
+    return;
+  }
+
+  const { wrapper, body } = buildTable(['When', 'Who', 'What', 'Details']);
+
+  for (const entry of entries) {
+    const row = document.createElement('tr');
+
+    const when = document.createElement('th');
+    when.scope = 'row';
+    when.className = 'text-nowrap fw-normal text-secondary';
+    when.textContent = new Date(entry.at).toLocaleString(undefined, {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    row.append(when);
+
+    // An entry survives the account that made it: the foreign key is ON
+    // DELETE SET NULL, so the trail does not lose its history with a user.
+    cell(row, entry.by || 'A removed account', { className: entry.by ? '' : 'text-secondary' });
+    cell(row, ACTION_WORDS[entry.action] || entry.action);
+    cell(row, describeDetails(entry.details), { className: 'small text-secondary' });
+
+    body.append(row);
+  }
+
+  activityResults.append(wrapper);
+}
+
+async function loadActivity() {
+  showSkeleton(activityResults, 5);
+
+  try {
+    const payload = await get('/audit', { query: { limit: 50 } });
+    renderActivity(payload.entries);
+  } catch (error) {
+    activityResults.removeAttribute('aria-busy');
+    showAlert('#staff-message', error.message, 'danger');
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Issuing a book at the desk
+ *
+ * The member and the title are chosen by typing rather than from two long
+ * dropdowns, because a library with a thousand titles cannot put them all in
+ * a <select>. Each field is a text input bound to a datalist that is refilled
+ * from the API as the librarian types, and the typed text is matched back to
+ * an id on submit: a free-text entry that matches nothing is refused here
+ * rather than sent as a guess.
+ * ---------------------------------------------------------------------- */
+
+let issueMembers = [];
+let issueBooks = [];
+
+/** The label shown in the member list, which is also what is matched back. */
+function memberLabel(member) {
+  return `${member.fullName} — ${member.email}`;
+}
+
+function bookLabel(book) {
+  return `${book.title} — ${book.author}`;
+}
+
+const searchIssueMembers = debounce(async () => {
+  try {
+    const payload = await get('/users', {
+      query: { q: issueMemberInput.value.trim(), role: 'member', status: 'active', pageSize: 10 },
+    });
+
+    issueMembers = payload.members;
+    issueMemberOptions.replaceChildren();
+
+    for (const member of issueMembers) {
+      const option = document.createElement('option');
+      option.value = memberLabel(member);
+      issueMemberOptions.append(option);
+    }
+  } catch {
+    // Suggestions are a convenience; failing to fetch them must not stop a
+    // librarian who already knows the exact name.
+  }
+}, SEARCH_DEBOUNCE_MS);
+
+const searchIssueBooks = debounce(async () => {
+  try {
+    const payload = await get('/books', {
+      query: { q: issueBookInput.value.trim(), availableOnly: true, pageSize: 10 },
+    });
+
+    issueBooks = payload.books;
+    issueBookOptions.replaceChildren();
+
+    for (const book of issueBooks) {
+      const option = document.createElement('option');
+      option.value = bookLabel(book);
+      option.label = `${book.availableCopies} on the shelf`;
+      issueBookOptions.append(option);
+    }
+  } catch {
+    // As above.
+  }
+}, SEARCH_DEBOUNCE_MS);
+
+function openIssueForm() {
+  issueForm.reset();
+  clearFormErrors(issueForm);
+  clearAlert(issueFormMessage);
+  issueTerms.textContent = '';
+  issueMembers = [];
+  issueBooks = [];
+  issueMemberOptions.replaceChildren();
+  issueBookOptions.replaceChildren();
+  issueModal.show();
+
+  // Prime both lists so the first keystroke is not the first request.
+  searchIssueMembers();
+  searchIssueBooks();
+}
+
+async function submitIssueForm(event) {
+  event.preventDefault();
+  clearAlert(issueFormMessage);
+
+  // Both fields are free text bound to a datalist, so "filled in" is not the
+  // same as "chosen": what matters is whether the text matches an entry that
+  // was actually offered. Both checks therefore resolve the typed text to a
+  // record first, and the failure message goes beside the field rather than
+  // at the top of the dialog.
+  const member = issueMembers.find((m) => memberLabel(m) === issueMemberInput.value.trim());
+  const book = issueBooks.find((b) => bookLabel(b) === issueBookInput.value.trim());
+
+  const valid = validateForm(issueForm, {
+    memberSearch: () => {
+      if (!issueMemberInput.value.trim()) return 'Choose the member this is for.';
+      return member ? null : 'Pick a member from the list. Keep typing to narrow it down.';
+    },
+    bookSearch: () => {
+      if (!issueBookInput.value.trim()) return 'Choose the title to issue.';
+      return book ? null : 'Pick a title from the list. Only titles with a copy free are offered.';
+    },
+  });
+
+  if (!valid) return;
+
+  setBusy(issueSubmit, true, 'Issuing…');
+
+  try {
+    const { loan } = await post('/loans', { bookId: book.id, userId: member.id });
+
+    issueModal.hide();
+    showAlert(
+      '#staff-message',
+      `"${loan.book.title}" issued to ${member.fullName}. Due back ${formatDate(loan.dueAt)}.`,
+      'success',
+    );
+
+    // The loan list, the copy counts and the member's position all moved.
+    await Promise.all([loadLoans(), loadBooks(), loadMembers(), loadActivity()]);
+  } catch (error) {
+    if (error.isValidation && applyServerErrors(issueForm, error)) return;
+
+    showAlert(issueFormMessage, error.message, error.status === 409 ? 'warning' : 'danger');
+  } finally {
+    setBusy(issueSubmit, false);
+  }
+}
+
+function wireMemberFilters() {
+  const reload = () => {
+    membersPage = 1;
+    loadMembers();
+  };
+
+  memberQuery.addEventListener('input', debounce(reload, SEARCH_DEBOUNCE_MS));
+  memberRole.addEventListener('change', reload);
+  memberStatus.addEventListener('change', reload);
+  memberSort.addEventListener('change', reload);
+
+  memberFilters.addEventListener('submit', (event) => event.preventDefault());
+
+  // A reset fires before the fields are actually cleared, so the reload is
+  // deferred to the next tick - the same thing the other two tabs do.
+  memberFilters.addEventListener('reset', () => {
+    window.setTimeout(reload, 0);
+  });
+}
+
 async function start() {
   // A member who typed this address in is sent to the forbidden page before
   // any request is made. The server would refuse the writes regardless.
@@ -1132,6 +1798,13 @@ async function start() {
     'and every loan on the system.';
 
   document.querySelector('#add-book').addEventListener('click', () => openBookForm());
+  document.querySelector('#issue-loan').addEventListener('click', openIssueForm);
+  document.querySelector('#refresh-activity').addEventListener('click', loadActivity);
+
+  issueForm.addEventListener('submit', submitIssueForm);
+  clearErrorsOnInput(issueForm);
+  issueMemberInput.addEventListener('input', searchIssueMembers);
+  issueBookInput.addEventListener('input', searchIssueBooks);
 
   bookForm.addEventListener('submit', submitBookForm);
   clearErrorsOnInput(bookForm);
@@ -1143,6 +1816,10 @@ async function start() {
   // Focus belongs on the first field when the dialog opens, and a dismissed
   // dialog must not leave the page thinking it is still editing a title.
   bookModalElement.addEventListener('shown.bs.modal', () => bookForm.elements.title.focus());
+  issueModalElement.addEventListener('shown.bs.modal', () => issueMemberInput.focus());
+  memberModalElement.addEventListener('hidden.bs.modal', () => {
+    openMemberId = null;
+  });
   bookModalElement.addEventListener('hidden.bs.modal', () => {
     editingBookId = null;
     clearAlert(bookFormMessage);
@@ -1150,12 +1827,53 @@ async function start() {
 
   wireLoanFilters();
   wireBookFilters();
+  wireMemberFilters();
+
+  // Both new dialogs return focus to whatever opened them, which Bootstrap
+  // only does for dialogs opened by a data attribute.
+  returnFocusOnClose(issueModalElement);
+  returnFocusOnClose(memberModalElement);
+
+  // The desk opens on the loans tab, so the register and the trail are
+  // fetched when their tab is first shown rather than on every page load.
+  let loadedMembers = false;
+  let loadedActivity = false;
+
+  document.querySelector('#members-tab').addEventListener('shown.bs.tab', () => {
+    if (loadedMembers) return;
+    loadedMembers = true;
+    loadMembers();
+  });
+
+  document.querySelector('#activity-tab').addEventListener('shown.bs.tab', () => {
+    if (loadedActivity) return;
+    loadedActivity = true;
+    loadActivity();
+  });
 
   // The sections load first: the catalogue filter and the book form both need
   // their options before a librarian can use them. The two lists after that
   // are independent of each other.
   await loadCategories();
-  await Promise.all([loadLoans(), loadBooks()]);
+  await Promise.all([loadLoans(), loadBooks(), loadMemberCount()]);
+
+  // A link from the catalogue dialog arrives here asking to issue a book.
+  if (window.location.hash === '#issue') openIssueForm();
+}
+
+/**
+ * The register's headline figure, without loading the tab.
+ *
+ * One page of one account is enough: only the total is wanted, and fetching
+ * the first ten members for a number nobody has asked to see would be waste.
+ */
+async function loadMemberCount() {
+  try {
+    const payload = await get('/users', { query: { page: 1, pageSize: 1 } });
+    renderStats({ members: payload.pagination.total });
+  } catch {
+    // The tile keeps its dash.
+  }
 }
 
 start();

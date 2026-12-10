@@ -50,11 +50,15 @@ async function list(req, res) {
 
   res.json({
     members: rows.map(toMember),
+    // The same shape every other list returns, so the page's shared
+    // pagination renderer does not need a special case for this one.
     pagination: {
       page,
       pageSize,
       total,
-      pageCount: Math.max(1, Math.ceil(total / pageSize)),
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      hasNext: page * pageSize < total,
+      hasPrevious: page > 1,
     },
   });
 }

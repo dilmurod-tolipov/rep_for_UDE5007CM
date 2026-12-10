@@ -67,7 +67,12 @@ describe('GET /api/users', () => {
     // A member who has never borrowed is still in the register, with zeroes
     // rather than being dropped by the join.
     expect(byEmail[quiet.email]).toMatchObject({ openLoans: 0, totalLoans: 0 });
-    expect(response.body.pagination.total).toBe(response.body.members.length);
+    expect(response.body.pagination).toMatchObject({
+      total: response.body.members.length,
+      totalPages: 1,
+      hasNext: false,
+      hasPrevious: false,
+    });
   });
 
   it('never returns a password hash', async () => {

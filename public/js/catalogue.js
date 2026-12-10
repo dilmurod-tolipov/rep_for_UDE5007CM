@@ -521,6 +521,23 @@ async function renderBorrowAction(book) {
     return;
   }
 
+  // Staff do not borrow on their own ticket: the API refuses it, and offering
+  // a button that cannot work would be a lie. They are pointed at the desk,
+  // which is where a librarian issues this title to the member in front of
+  // them.
+  if (user.role === 'librarian') {
+    const note = document.createElement('span');
+    note.className = 'small text-secondary';
+
+    const link = document.createElement('a');
+    link.href = '/staff.html#issue';
+    link.textContent = 'Issue it at the desk';
+    note.append(link, document.createTextNode(' to lend this title to a member.'));
+
+    modalAction.append(note);
+    return;
+  }
+
   if (book.availableCopies < 1) {
     const note = document.createElement('span');
     note.className = 'small text-secondary';
