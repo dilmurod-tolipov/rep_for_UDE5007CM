@@ -5,12 +5,13 @@ accounts, borrowing and returning of books, overdue fines and a librarian dashbo
 
 Coursework artefact for **UDE5007CM Web Development** (Coventry University Group).
 
-**Live application: <https://library-management-system-lex8.onrender.com>**
+**Live application: <https://rep-for-ude-5007-cm.vercel.app>**
 
-Hosted on Render, with PostgreSQL on Neon, and configured to deploy to Vercel
-(see [Deployment](#deployment)). The free plan sleeps the service after
-a period of inactivity, so the first request after a quiet spell takes around
-thirty seconds to wake it; everything after that is immediate.
+Hosted on Vercel, with PostgreSQL on Neon. The application runs as a
+serverless function rather than as a long-lived process, so a request arriving
+after a quiet spell waits a second or two while an instance starts; everything
+after that is immediate. See [Deployment](#deployment) for what that model
+changes, including one place where it makes a defence weaker.
 
 ## Status
 
@@ -26,7 +27,7 @@ commit history for how the system evolved.
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
 | Automated tests | 136 Jest and Supertest tests, ~90% statement coverage of `src/` |
-| Cloud deployment | Live at [library-management-system-lex8.onrender.com](https://library-management-system-lex8.onrender.com) |
+| Cloud deployment | Live at [rep-for-ude-5007-cm.vercel.app](https://rep-for-ude-5007-cm.vercel.app) |
 
 ## Documentation
 
@@ -747,6 +748,32 @@ Its two guards are unchanged:
   dashboard. `.env` is gitignored and `JWT_SECRET` never exists in the
   repository. The configuration module refuses to start in production with a
   signing key shorter than 32 characters.
+
+### Security headers, and the half the edge was serving
+
+Anything under `public/` never reaches Express, and `helmet` is Express
+middleware. The first deploy therefore served every page with no
+Content-Security-Policy, no `X-Content-Type-Options`, no `X-Frame-Options`
+and no `Referrer-Policy`, while `/api` responses carried all of them — the
+wrong half to lose, since pages are where scripts execute.
+
+The `headers` block in [`vercel.json`](vercel.json) restates those headers for
+the edge. Its `source` is `/((?!api/).*)`: a negative lookahead excluding the
+API, because the function sets them itself and configuring them in both places
+would send each header twice.
+
+That leaves one policy written down in two files, which is how security
+policies drift apart. Three tests in
+[`tests/security.test.js`](tests/security.test.js) read `vercel.json` and
+compare it against what the application actually sends — the CSP directive by
+directive, the other five headers value by value, and the path pattern, which
+must exclude `/api` and include a page. Changing one copy and not the other
+fails the suite.
+
+`vercel.json` carries no explanatory comments because the format does not
+allow them: Vercel validates the file against a schema and rejects unknown
+properties, so a `"//"` key fails the build rather than being ignored. The
+reasoning lives here instead.
 
 ### Rate limiting is weaker here, and that is a real trade-off
 

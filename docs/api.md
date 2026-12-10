@@ -6,7 +6,7 @@ Every endpoint is under `/api`. Requests and responses are JSON
 (`Content-Type: application/json`); request bodies are capped at 100 kB.
 
 - **Base URL, development:** `http://localhost:3000/api`
-- **Base URL, deployed:** `https://library-management-system-lex8.onrender.com/api`
+- **Base URL, deployed:** `https://rep-for-ude-5007-cm.vercel.app/api`
 
 This document is the reference. The reasoning behind the design — why copy
 counts are derived, why deletion is restricted, why fines are stored in cents —
