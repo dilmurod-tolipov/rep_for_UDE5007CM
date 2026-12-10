@@ -300,6 +300,54 @@ colour measured **2.56:1** against white. Every field carries a visible label,
 so a placeholder is supplementary rather than content, but it was darkened to
 **4.76:1** anyway.
 
+### The pass against the deployed site
+
+Everything above was exercised against a local server and a copy of the
+database. A deployment can still differ from a development machine, so the
+live Vercel instance was worked through separately, partly through the
+interface and partly with `curl` against the API, on the demonstration
+accounts. The database was snapshotted beforehand and restored afterwards:
+every loan, copy count, section and user was compared against the snapshot
+and matched.
+
+Two things were checked there that no test in this suite can reach:
+
+| Checked on the deployed site | Result |
+| --- | --- |
+| The authentication cookie's production flags | `HttpOnly; Secure; SameSite=Lax; Max-Age=7200`. The suite runs with `NODE_ENV=test`, where `Secure` is deliberately off, so this is the only place the production flags are observable. |
+| Security headers on edge-served pages | Present and each sent once, confirming the `vercel.json` rules behave as the drift tests assume. |
+
+The rest confirmed on the live instance: sign-in and its two failure paths
+(a wrong password and an unknown address return byte-identical 401s); borrow
+and the copy counts updating without a reload; adding, editing and deleting a
+title; section create, duplicate-name refusal, delete-when-empty and
+delete-when-occupied refusal; both title-delete refusals (on loan, and has
+history); a member refused a staff endpoint with 403 and an anonymous request
+with 401; an overdue loan showing six days and $1.50 accruing, that fine being
+charged on return, and a second return refused with 409.
+
+Two responses were initially read as faults and were not. `GET /api/loans`
+as a member returns 403, and `/api/loans/my` is the member's own list; and the
+loan filter matches a member's name, their email and the book's title, but not
+the author, so searching the desk for "orwell" correctly finds nothing.
+
+#### A defect this pass found
+
+The headline **"titles catalogued"** figure went stale. `loadBooks()` sets it
+only from an unfiltered listing, so that the number never quietly becomes
+"titles matching this search" — a deliberate and correct rule. The consequence
+was not: searching for a title and deleting it left the figure one too high,
+with nothing on the page to say so. It was caught by comparing the tile
+against the API's own total, which read thirteen while the tile read fourteen.
+
+The count is now fetched on its own after a title is added or removed while a
+filter is in force. It was reproduced and the fix confirmed against the test
+database before being deployed.
+
+This is the second defect that only a running system revealed, after the
+dialog focus bug, and both are in the layer with no automated tests — see
+gap 1 below.
+
 ## Known gaps
 
 Stated plainly, because a test plan that claims everything is covered is not
@@ -322,7 +370,10 @@ credible:
 6. **The redesign itself is unverified by any automated test.** The regression
    pass above was done by hand. Three of the four defects it found were in
    markup and CSS that no test in this suite can see, which is the clearest
-   argument in this project for adding browser-level tests.
+   argument in this project for adding browser-level tests. The stale
+   headline count found on the deployed site is a fifth, and it was a logic
+   error in a module rather than a styling slip, so it would have been within
+   reach of a browser-level test had one existed.
 
 ## Reproducing
 
