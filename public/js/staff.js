@@ -568,6 +568,33 @@ function renderBooks(books) {
   booksResults.append(wrapper);
 }
 
+/** True while the catalogue listing is showing a subset rather than all of it. */
+function bookListIsFiltered() {
+  return Boolean(bookQuery.value.trim() || bookCategory.value);
+}
+
+/**
+ * The headline "titles catalogued" figure, fetched on its own.
+ *
+ * loadBooks() sets that figure only from an unfiltered listing, so that it
+ * never quietly turns into "titles matching this search". The cost of that
+ * rule is that adding or deleting a title while a filter is in force leaves
+ * the figure as it was: a librarian who searches for a title, deletes it, and
+ * glances up reads a count that is simply wrong, with nothing to say so. One
+ * page of one title is enough, because only the pagination total is wanted.
+ */
+async function refreshTitleCount() {
+  if (!bookListIsFiltered()) return;
+
+  try {
+    const payload = await get('/books', { query: { page: 1, pageSize: 1 } });
+    renderStats({ titles: payload.pagination.total });
+  } catch {
+    // The figure is a convenience. A failure here must not replace the
+    // message about the change that has just succeeded.
+  }
+}
+
 async function loadBooks() {
   const [sort, order] = bookSort.value.split(':');
 
@@ -589,9 +616,9 @@ async function loadBooks() {
 
     // Only an unfiltered listing counts the whole catalogue, so the headline
     // figure is left alone while a filter is in force rather than quietly
-    // becoming "titles matching this search".
-    const unfiltered = !bookQuery.value.trim() && !bookCategory.value;
-    if (unfiltered) renderStats({ titles: payload.pagination.total });
+    // becoming "titles matching this search". refreshTitleCount() keeps it
+    // right after a change made while filtering.
+    if (!bookListIsFiltered()) renderStats({ titles: payload.pagination.total });
 
     const { total } = payload.pagination;
     booksSummary.textContent =
@@ -639,7 +666,7 @@ async function deleteBook(book, button) {
 
     // The section book counts shown in the filter and the sections tab have
     // just changed too.
-    await Promise.all([loadBooks(), loadCategories()]);
+    await Promise.all([loadBooks(), loadCategories(), refreshTitleCount()]);
   } catch (error) {
     setBusy(button, false);
     showAlert('#staff-message', error.message, error.status === 409 ? 'warning' : 'danger');
@@ -817,7 +844,7 @@ async function submitBookForm(event) {
 
     // A new title changes its section's book count, and an edit may have moved
     // it to another section, so the sections reload alongside the books.
-    await Promise.all([loadBooks(), loadCategories()]);
+    await Promise.all([loadBooks(), loadCategories(), refreshTitleCount()]);
   } catch (error) {
     // A 422 belongs beside the fields it is about; anything else is shown at
     // the top of the dialog, where the form stays visible for a second try.
