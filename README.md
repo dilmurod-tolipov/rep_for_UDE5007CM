@@ -26,7 +26,7 @@ commit history for how the system evolved.
 | REST API (books, categories, loans) | in place |
 | Responsive Bootstrap frontend | all pages in place, WCAG AA colour contrast |
 | Security headers, CORS and rate limiting | in place |
-| Automated tests | 136 Jest and Supertest tests, ~90% statement coverage of `src/` |
+| Automated tests | 139 Jest and Supertest tests, ~90% statement coverage of `src/` |
 | Cloud deployment | Live at [rep-for-ude-5007-cm.vercel.app](https://rep-for-ude-5007-cm.vercel.app) |
 
 ## Documentation

@@ -71,7 +71,7 @@ the bearer token — so a test can exercise either.
 
 ## Coverage
 
-136 tests across six suites. All pass.
+139 tests across six suites. All pass.
 
 | Suite | Tests | Area |
 | --- | --- | --- |
@@ -149,7 +149,7 @@ Authorisation per record: `/api/loans/my` shows only the caller's loans;
 `/api/loans/:id` gives a member `403` on someone else's; `/api/loans` is
 librarian-only.
 
-### Security (18)
+### Security (21)
 
 CSP contents, `X-Content-Type-Options`, `Referrer-Policy`, the absence of
 `X-Powered-By`, and that the policy reaches the static pages and not only the
@@ -158,6 +158,16 @@ unlisted one with `403`, and never answers `*`. A 200 kB body is `413`;
 malformed JSON is `400`, not `500`. Both rate limiters are exercised with small
 limits on an isolated app, including that a **successful** sign-in does not
 count towards the auth limit.
+
+Three of these guard a duplication rather than a behaviour. Static files are
+served by the hosting platform straight from the edge, so they never reach
+Express and `helmet` never runs on them; the same headers are therefore
+restated in `vercel.json`. These tests read that file and compare it against
+what the application itself sends — the CSP directive by directive, the other
+five headers value by value, and the path pattern, which must exclude `/api`
+so no header is sent twice. Changing one copy and not the other fails the
+suite. They exist because the first Vercel deploy served every page with no
+security headers at all, and nothing in the suite noticed.
 
 ## Tests that pin down a specific decision
 
