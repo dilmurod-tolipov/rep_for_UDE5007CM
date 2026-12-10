@@ -245,6 +245,51 @@ An in-page audit script was written and run temporarily across all eight pages;
 it found three defects that five rounds of visual checking had missed. It was
 removed before committing.
 
+### The regression pass after the visual redesign
+
+The interface was redesigned after the API was finished. Because no automated
+test exercises the frontend, the whole application was worked through by hand
+afterwards, against a **separate copy of the database** built from
+`TEST_DATABASE_URL` — so that creating, editing, deleting, borrowing and
+returning could be done freely without touching live data.
+
+| Flow | Result |
+| --- | --- |
+| Register: weak password, mismatched repeat, address already registered, success | Each refused with the right message; success signs the member in |
+| Sign in: wrong password, correct password, sign out | Wrong password answers without revealing whether the address exists, clears the field and refocuses it |
+| Member opens a librarian page | Redirected to sign in, then shown the styled "not permitted" page; the Staff link is absent from the navigation |
+| Catalogue: search, section filter, sort, availability toggle, no-results | All correct; the empty state names the filters to change |
+| Borrow, then return | Copy counts, badges and the dialog all updated without a reload; the history table records the return |
+| Librarian: add, edit and delete a title | Validation shown per field; counts reconciled after an edit |
+| Delete refusals: on loan, and with borrowing history | Both refused, each naming its reason |
+| Sections: add, delete empty, delete while books are filed under it | The last refused, with the number of books in the message |
+| Overdue loan: backdated six days | Row tinted and badged, `$1.50` shown, and the same figure recorded on return |
+| Phone width (375 px) | Every page; the staff tables scroll sideways rather than squeezing |
+| Keyboard | Skip link, focus ring, Escape closes a dialog, focus returns to the control that opened it |
+| Browser console | No JavaScript errors; only the HTTP statuses of the refusals above |
+
+Three defects were found and fixed in that pass, all of them in the frontend:
+
+1. **Focus was lost when a dialog closed.** Bootstrap only returns focus to the
+   control that opened a dialog when the dialog was opened by its
+   `data-bs-toggle` attribute; every dialog here is opened from script, so
+   pressing Escape left focus on `<body>` and a keyboard user was returned to
+   the top of the document. Fixed in
+   [`public/js/dialog.js`](../public/js/dialog.js), and the most serious of the
+   three: it is a WCAG 2.4.3 failure, not a cosmetic one.
+2. **A table column header was collapsing.** The actions column's heading
+   carried `visually-hidden` on the `<th>` itself, which takes the cell out of
+   the layout, so the header row stopped short of the last column. The class
+   now sits on a span inside the cell: the column keeps its header for a
+   screen reader and its width on screen.
+3. **Secondary text was inheriting bold** from the `<th>` it sat in, so section
+   descriptions and publication years were as heavy as the names above them.
+
+A fourth was found by measurement rather than by eye: the input placeholder
+colour measured **2.56:1** against white. Every field carries a visible label,
+so a placeholder is supplementary rather than content, but it was darkened to
+**4.76:1** anyway.
+
 ## Known gaps
 
 Stated plainly, because a test plan that claims everything is covered is not
@@ -264,9 +309,10 @@ credible:
 5. **No CI pipeline.** The suite runs locally on demand. A GitHub Actions
    workflow running it on every push would be the obvious next step, and would
    need a database available to the runner.
-6. **Two delete confirmations in the librarian interface** were verified only up
-   to the confirmation dialog during manual testing; their underlying API
-   behaviour is covered by the automated tests instead.
+6. **The redesign itself is unverified by any automated test.** The regression
+   pass above was done by hand. Three of the four defects it found were in
+   markup and CSS that no test in this suite can see, which is the clearest
+   argument in this project for adding browser-level tests.
 
 ## Reproducing
 

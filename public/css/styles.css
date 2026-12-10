@@ -1,46 +1,130 @@
 /* ==========================================================================
    Library Management System - shared styles
-   Layered on top of Bootstrap 5: variables first, then the few components
-   Bootstrap does not provide. No inline styles anywhere, because the
-   Content-Security-Policy does not permit them.
+
+   Layered on top of Bootstrap 5: the design tokens first, then Bootstrap's own
+   variables remapped onto them, then the components Bootstrap does not
+   provide. No inline styles anywhere, because the Content-Security-Policy does
+   not permit them, and no @import or external font host, because style-src and
+   font-src are both 'self'.
    ========================================================================== */
 
-:root {
-  /* A reading-room palette: warm paper, ink, and a deep green accent. */
-  --lms-ink: #1d2b24;
-  --lms-paper: #f7f5ef;
-  --lms-surface: #ffffff;
-  --lms-accent: #1f5d45;
-  --lms-accent-dark: #164433;
-  --lms-accent-soft: #e3efe9;
-  --lms-border: #e0ddd3;
-  /* Darkened from #6b7a72 at step 16: the lighter tone measured 4.14:1 against
-     the paper background, under the 4.5:1 WCAG AA asks of body text, and it is
-     used for table headings, stat labels and every piece of secondary prose.
-     This one measures 5.14:1 on paper and 5.60:1 on a card. */
-  --lms-muted: #5d6b63;
-  --lms-warning: #a2601c;
-  --lms-danger: #9b2c2c;
+/* --- Typeface ------------------------------------------------------------- */
 
-  --bs-body-bg: var(--lms-paper);
-  --bs-body-color: var(--lms-ink);
-  --bs-link-color: var(--lms-accent);
-  --bs-link-hover-color: var(--lms-accent-dark);
-  --bs-border-color: var(--lms-border);
-
-  /* Bootstrap's own .text-secondary is a blue-grey that measures 4.30:1 on
-     this background - close, but still short of AA, and it is used on every
-     page. The utility reads rgba(var(--bs-secondary-rgb), ...), so the fix is
-     to redefine that triple rather than --bs-secondary-color; doing it here
-     corrects the whole site at once instead of hunting down the class.
-     93, 107, 99 is --lms-muted. */
-  --bs-secondary-rgb: 93, 107, 99;
-  --bs-secondary-color: var(--lms-muted);
+/* Inter, self-hosted. The system font stack that was here before rendered as
+   Segoe UI on Windows and San Francisco on a Mac, so the same page had a
+   different voice on every machine and none of them was chosen. One variable
+   file covers every weight from 100 to 900 in 48 kB, which is less than the
+   three static weights it replaces. font-display: swap means text is readable
+   in the fallback face while those 48 kB arrive, rather than invisible. */
+@font-face {
+  font-family: 'InterVariable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+:root {
+  --lms-font-sans: 'InterVariable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* ---- Colour ----------------------------------------------------------- */
+
+  /* A cool slate neutral carries the interface and a single green carries the
+     brand. Keeping the greens for identity and the blues for links means a
+     link is never mistaken for a button and the accent never has to do two
+     jobs at once. */
+  --lms-ink: #0f172a;
+  --lms-ink-soft: #334155;
+  --lms-page: #f4f6f9;
+  --lms-surface: #ffffff;
+  --lms-surface-sunken: #f8fafc;
+
+  --lms-accent: #15785a;
+  --lms-accent-dark: #0f5c45;
+  --lms-accent-darker: #0b4433;
+  --lms-accent-soft: #e6f4ee;
+  --lms-accent-ring: rgba(21, 120, 90, 0.18);
+
+  --lms-link: #1d4ed8;
+  --lms-link-hover: #1733a8;
+
+  --lms-border: #e2e8f0;
+  --lms-border-strong: #cbd5e1;
+
+  /* Measured, not guessed: 5.03:1 against --lms-page (#f4f6f9) and 5.45:1
+     against white, both clear of the 4.5:1 that WCAG AA asks of body text.
+     It is used for every piece of secondary prose - table headings, stat
+     labels, helper text - so a near-miss here would be a near-miss
+     everywhere. The previous palette's grey measured 4.14:1 and had to be
+     darkened once already; this one was checked before it was committed. */
+  --lms-muted: #5b6b7f;
+
+  /* Placeholders are not content - every field here carries a visible label -
+     but 2.56:1 was hard to read against white for anyone who relies on them
+     as a hint. #64748b measures 4.76:1 on a field and still sits far enough
+     below the ink to read as a prompt rather than as a typed value. */
+  --lms-placeholder: #64748b;
+
+  --lms-warning: #92400e;
+  --lms-warning-soft: #fef3c7;
+  --lms-danger: #b42318;
+  --lms-danger-soft: #fee4e2;
+  --lms-success: #0f5c45;
+
+  /* ---- Elevation -------------------------------------------------------- */
+
+  /* Two shadows per level: a tight one for the contact edge and a wide, soft
+     one for the cast. A single large blur is what makes a card look like a
+     sticker rather than something resting on the page. */
+  --lms-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --lms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.07);
+  --lms-shadow-md: 0 2px 4px rgba(15, 23, 42, 0.05), 0 8px 20px rgba(15, 23, 42, 0.08);
+  --lms-shadow-lg: 0 4px 8px rgba(15, 23, 42, 0.05), 0 18px 36px rgba(15, 23, 42, 0.11);
+
+  /* ---- Shape ------------------------------------------------------------ */
+
+  --lms-radius-sm: 0.5rem;
+  --lms-radius: 0.75rem;
+  --lms-radius-lg: 1rem;
+  --lms-radius-pill: 999px;
+
+  /* ---- Bootstrap, remapped ---------------------------------------------- */
+
+  --bs-body-bg: var(--lms-page);
+  --bs-body-color: var(--lms-ink);
+  --bs-body-font-family: var(--lms-font-sans);
+  --bs-body-font-size: 1rem;
+  --bs-body-line-height: 1.6;
+  --bs-link-color: var(--lms-link);
+  --bs-link-hover-color: var(--lms-link-hover);
+  --bs-border-color: var(--lms-border);
+  --bs-border-radius: var(--lms-radius-sm);
+  --bs-emphasis-color: var(--lms-ink);
+  --bs-heading-color: var(--lms-ink);
+
+  /* Bootstrap's .text-secondary reads rgba(var(--bs-secondary-rgb), ...), so
+     redefining the triple corrects every use of the utility at once rather
+     than requiring the class to be hunted down page by page. 91, 107, 127 is
+     --lms-muted. */
+  --bs-secondary-rgb: 91, 107, 127;
+  --bs-secondary-color: var(--lms-muted);
+  --bs-tertiary-bg: var(--lms-surface-sunken);
+}
+
+/* --- Base ----------------------------------------------------------------- */
+
 body {
-  background-color: var(--lms-paper);
+  background-color: var(--lms-page);
   color: var(--lms-ink);
+  font-family: var(--lms-font-sans);
+  /* cv11 gives the single-storey 'a' its straighter tail and ss01 the
+     alternate digits; together they stop Inter reading as Helvetica. */
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -48,6 +132,27 @@ body {
 
 main {
   flex: 1 0 auto;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-weight: 640;
+  /* Type set at display sizes needs its tracking pulled in; the same spacing
+     that suits 16px prose looks loose at 40px. */
+  letter-spacing: -0.021em;
+  line-height: 1.2;
+}
+
+h1, .h1 { letter-spacing: -0.03em; }
+
+/* Figures that sit in columns - stat tiles, money, dates in tables - are set
+   with fixed-width digits so they line up vertically and do not jitter as
+   they change. */
+.lms-stat-value,
+.table td,
+.table th,
+.lms-numeric {
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- Accessibility -------------------------------------------------------- */
@@ -61,74 +166,122 @@ main {
   padding: 0.75rem 1.25rem;
   background: var(--lms-accent);
   color: #fff;
-  border-radius: 0 0 0.5rem 0;
+  font-weight: 560;
+  border-radius: 0 0 var(--lms-radius-sm) 0;
+  box-shadow: var(--lms-shadow-md);
 }
 
 .skip-link:focus {
   left: 0;
 }
 
-/* A clearly visible focus ring everywhere, not just where Bootstrap adds one. */
+/* A clearly visible focus ring everywhere, not only where Bootstrap adds one.
+   Two rings - a white inner and a coloured outer - so the marker stays visible
+   whether the element sits on paper, on a tinted row or on the accent itself. */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
+summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid var(--lms-accent);
+  outline: 2px solid var(--lms-accent);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--lms-accent-ring);
 }
 
 /* --- Navigation ----------------------------------------------------------- */
 
 .lms-navbar {
-  background-color: var(--lms-surface);
+  background-color: rgba(255, 255, 255, 0.86);
+  /* The bar stays put while the catalogue scrolls behind it, so search and
+     sign-in are always one click away rather than a scroll to the top. */
+  position: sticky;
+  top: 0;
+  z-index: 1030;
   border-bottom: 1px solid var(--lms-border);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+}
+
+/* Browsers without backdrop-filter get an opaque bar rather than text sliding
+   under text. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lms-navbar {
+    background-color: var(--lms-surface);
+  }
 }
 
 .lms-brand {
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--lms-accent-dark);
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  color: var(--lms-ink);
 }
 
 .lms-brand:hover,
 .lms-brand:focus {
-  color: var(--lms-accent);
+  color: var(--lms-accent-dark);
 }
 
+/* The mark is an inline SVG in the markup; this sizes it and gives it the
+   depth that a flat square of initials never had. */
 .lms-brand-mark {
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.5rem;
-  background: var(--lms-accent);
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.625rem;
+  background: linear-gradient(145deg, var(--lms-accent) 0%, var(--lms-accent-darker) 100%);
   color: #fff;
-  font-weight: 700;
+  box-shadow: var(--lms-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.lms-brand-mark svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  display: block;
 }
 
 .navbar-nav .nav-link {
-  color: var(--lms-ink);
-  font-weight: 500;
+  color: var(--lms-ink-soft);
+  font-weight: 520;
+  border-radius: var(--lms-radius-sm);
+  padding-inline: 0.75rem;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 
 .navbar-nav .nav-link:hover,
 .navbar-nav .nav-link:focus {
-  color: var(--lms-accent);
+  color: var(--lms-ink);
+  background-color: var(--lms-surface-sunken);
 }
 
 .navbar-nav .nav-link.active {
   color: var(--lms-accent-dark);
-  box-shadow: inset 0 -2px 0 var(--lms-accent);
+  background-color: var(--lms-accent-soft);
+  font-weight: 580;
 }
 
 /* --- Buttons -------------------------------------------------------------- */
+
+.btn {
+  --bs-btn-font-weight: 540;
+  --bs-btn-border-radius: var(--lms-radius-sm);
+  --bs-btn-padding-y: 0.5rem;
+  --bs-btn-padding-x: 1rem;
+  letter-spacing: -0.006em;
+  transition: transform 100ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
 
 .btn-accent {
   background-color: var(--lms-accent);
   border-color: var(--lms-accent);
   color: #fff;
+  box-shadow: var(--lms-shadow-xs), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .btn-accent:hover,
@@ -136,66 +289,170 @@ textarea:focus-visible,
   background-color: var(--lms-accent-dark);
   border-color: var(--lms-accent-dark);
   color: #fff;
+  box-shadow: var(--lms-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-accent:disabled,
+.btn-accent.disabled {
+  background-color: var(--lms-accent);
+  border-color: var(--lms-accent);
+  color: #fff;
 }
 
 .btn-outline-accent {
-  border-color: var(--lms-accent);
-  color: var(--lms-accent);
+  border-color: var(--lms-border-strong);
+  background-color: var(--lms-surface);
+  color: var(--lms-accent-dark);
+  box-shadow: var(--lms-shadow-xs);
 }
 
 .btn-outline-accent:hover,
 .btn-outline-accent:focus {
-  background-color: var(--lms-accent);
-  color: #fff;
+  background-color: var(--lms-accent-soft);
+  border-color: var(--lms-accent);
+  color: var(--lms-accent-darker);
+}
+
+/* Bootstrap's grey outline button hard-codes its own colours rather than
+   reading --bs-secondary-rgb, so correcting that triple leaves this one
+   behind. These are the same values in the interface's muted tone. */
+.btn-outline-secondary {
+  --bs-btn-color: var(--lms-ink-soft);
+  --bs-btn-border-color: var(--lms-border-strong);
+  --bs-btn-bg: var(--lms-surface);
+  --bs-btn-hover-bg: var(--lms-surface-sunken);
+  --bs-btn-hover-color: var(--lms-ink);
+  --bs-btn-hover-border-color: var(--lms-border-strong);
+  --bs-btn-active-bg: var(--lms-border);
+  --bs-btn-active-color: var(--lms-ink);
+  --bs-btn-active-border-color: var(--lms-border-strong);
+  --bs-btn-disabled-color: var(--lms-muted);
+  --bs-btn-disabled-border-color: var(--lms-border);
+  --bs-btn-focus-shadow-rgb: 91, 107, 127;
+  box-shadow: var(--lms-shadow-xs);
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--lms-danger);
+  --bs-btn-border-color: var(--lms-danger);
+  --bs-btn-hover-bg: #8f1d12;
+  --bs-btn-hover-border-color: #8f1d12;
+  --bs-btn-active-bg: #8f1d12;
+  --bs-btn-active-border-color: #8f1d12;
+  --bs-btn-disabled-bg: var(--lms-danger);
+  --bs-btn-disabled-border-color: var(--lms-danger);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--lms-danger);
+  --bs-btn-border-color: var(--lms-border-strong);
+  --bs-btn-bg: var(--lms-surface);
+  --bs-btn-hover-bg: var(--lms-danger);
+  --bs-btn-hover-border-color: var(--lms-danger);
+  --bs-btn-active-bg: #8f1d12;
+  --bs-btn-active-border-color: #8f1d12;
 }
 
 /* --- Surfaces ------------------------------------------------------------- */
 
-/* Bootstrap's grey outline button carries its own colour variables rather
-   than reading --bs-secondary-rgb, so it kept the 4.30:1 grey after that was
-   corrected. These are the same values in the library's muted tone, which
-   measures 5.14:1 on the page background. */
-.btn-outline-secondary {
-  --bs-btn-color: var(--lms-muted);
-  --bs-btn-border-color: var(--lms-muted);
-  --bs-btn-hover-bg: var(--lms-muted);
-  --bs-btn-hover-border-color: var(--lms-muted);
-  --bs-btn-active-bg: var(--lms-muted);
-  --bs-btn-active-border-color: var(--lms-muted);
-  --bs-btn-disabled-color: var(--lms-muted);
-  --bs-btn-disabled-border-color: var(--lms-muted);
-  --bs-btn-focus-shadow-rgb: 93, 107, 99;
-}
-
 .lms-card {
   background: var(--lms-surface);
   border: 1px solid var(--lms-border);
-  border-radius: 0.75rem;
+  border-radius: var(--lms-radius);
+  box-shadow: var(--lms-shadow-sm);
 }
 
 .lms-hero {
+  position: relative;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 12% 18%, var(--lms-accent-soft), transparent 55%),
-    linear-gradient(180deg, var(--lms-surface), var(--lms-paper));
+    radial-gradient(60rem 30rem at 8% -10%, rgba(21, 120, 90, 0.10), transparent 60%),
+    radial-gradient(45rem 28rem at 92% 0%, rgba(29, 78, 216, 0.08), transparent 55%),
+    linear-gradient(180deg, var(--lms-surface) 0%, var(--lms-page) 100%);
   border-bottom: 1px solid var(--lms-border);
+}
+
+/* A faint grid behind the hero, masked so it fades out before it reaches the
+   text. It reads as texture rather than as a pattern, which is the difference
+   between depth and decoration. */
+.lms-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 3rem 3rem;
+  -webkit-mask-image: radial-gradient(40rem 22rem at 20% 0%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(40rem 22rem at 20% 0%, #000 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.lms-hero > * {
+  position: relative;
 }
 
 .lms-hero-title {
   font-weight: 680;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+}
+
+/* The small upper-case line above a heading. Letter-spaced, because capitals
+   set at the same tracking as lower case always look cramped. */
+.lms-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 620;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--lms-accent-dark);
+}
+
+/* --- Stat tiles ----------------------------------------------------------- */
+
+.lms-stat {
+  position: relative;
+  background: var(--lms-surface);
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius);
+  box-shadow: var(--lms-shadow-sm);
+  padding: 1.1rem 1.25rem;
+  overflow: hidden;
+}
+
+/* A hairline of accent along the top edge, enough to tie the tiles to the
+   brand without colouring the whole card. */
+.lms-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--lms-accent), rgba(21, 120, 90, 0));
 }
 
 .lms-stat-value {
-  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
-  font-weight: 680;
-  line-height: 1;
-  color: var(--lms-accent-dark);
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.375rem);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--lms-ink);
 }
 
 .lms-stat-label {
   color: var(--lms-muted);
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 520;
+  letter-spacing: 0.01em;
+}
+
+/* The one figure a librarian is looking for turns red when it is not zero. */
+.lms-stat-alert .lms-stat-value {
+  color: var(--lms-danger);
+}
+
+.lms-stat-alert::before {
+  background: linear-gradient(90deg, var(--lms-danger), rgba(180, 35, 24, 0));
 }
 
 .lms-step-number {
@@ -205,36 +462,50 @@ textarea:focus-visible,
   height: 2.25rem;
   border-radius: 50%;
   background: var(--lms-accent-soft);
-  color: var(--lms-accent-dark);
-  font-weight: 650;
+  color: var(--lms-accent-darker);
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px rgba(21, 120, 90, 0.15);
 }
 
 /* --- State badges --------------------------------------------------------- */
 
+.badge {
+  font-weight: 560;
+  letter-spacing: 0.005em;
+  border-radius: var(--lms-radius-pill);
+  padding: 0.35em 0.7em;
+}
+
 .lms-badge-available {
   background-color: var(--lms-accent-soft);
-  color: var(--lms-accent-dark);
+  color: var(--lms-accent-darker);
+  box-shadow: inset 0 0 0 1px rgba(21, 120, 90, 0.14);
 }
 
 .lms-badge-out {
-  background-color: #f1ede4;
+  background-color: var(--lms-surface-sunken);
   color: var(--lms-muted);
+  box-shadow: inset 0 0 0 1px var(--lms-border);
 }
 
 .lms-badge-section {
-  background-color: #eceae2;
-  color: var(--lms-ink);
-  font-weight: 500;
+  background-color: var(--lms-surface-sunken);
+  color: var(--lms-ink-soft);
+  font-weight: 520;
+  box-shadow: inset 0 0 0 1px var(--lms-border);
 }
 
 .lms-badge-overdue {
-  background-color: #f8e7e7;
+  background-color: var(--lms-danger-soft);
   color: var(--lms-danger);
+  box-shadow: inset 0 0 0 1px rgba(180, 35, 24, 0.16);
 }
 
 .lms-badge-due-soon {
-  background-color: #fbf0e2;
+  background-color: var(--lms-warning-soft);
   color: var(--lms-warning);
+  box-shadow: inset 0 0 0 1px rgba(146, 64, 14, 0.16);
 }
 
 /* --- Catalogue ------------------------------------------------------------ */
@@ -248,21 +519,23 @@ textarea:focus-visible,
   justify-content: center;
   width: 100%;
   aspect-ratio: 2 / 3;
-  margin-bottom: 0.75rem;
-  border-radius: 0.5rem;
+  margin-bottom: 0.875rem;
+  border-radius: var(--lms-radius-sm);
   object-fit: cover;
-  background-color: var(--lms-accent-soft);
+  background-color: var(--lms-surface-sunken);
+  /* A book has thickness. The inset line is the page edge and the cast shadow
+     lifts it off the card, which is most of the difference between a product
+     shot and a pasted thumbnail. */
+  box-shadow: var(--lms-shadow-md), inset 0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
 /* Shown when a title has no cover on file, and when the image fails to load.
    It is decorative: the title is written out immediately beside it. */
 .lms-cover-fallback {
   font-size: 2.5rem;
-  font-weight: 600;
+  font-weight: 620;
   color: var(--lms-accent);
-  background:
-    linear-gradient(145deg, var(--lms-accent-soft), var(--lms-paper));
-  border: 1px solid var(--lms-border);
+  background: linear-gradient(145deg, var(--lms-accent-soft), var(--lms-surface-sunken));
 }
 
 .lms-cover-lg {
@@ -270,7 +543,21 @@ textarea:focus-visible,
 }
 
 .lms-book-card {
-  transition: transform 150ms ease, box-shadow 150ms ease;
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.lms-book-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--lms-shadow-lg);
+  border-color: var(--lms-border-strong);
+}
+
+.lms-book-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
 }
 
 /* One card fills the width of a phone, and a full-width 2:3 cover would turn
@@ -282,17 +569,25 @@ textarea:focus-visible,
   }
 }
 
-.lms-book-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(29, 43, 36, 0.1);
-}
-
 .pagination {
-  --bs-pagination-color: var(--lms-accent);
-  --bs-pagination-hover-color: var(--lms-accent-dark);
-  --bs-pagination-focus-color: var(--lms-accent-dark);
+  --bs-pagination-color: var(--lms-ink-soft);
+  --bs-pagination-bg: var(--lms-surface);
+  --bs-pagination-border-color: var(--lms-border);
+  --bs-pagination-hover-color: var(--lms-ink);
+  --bs-pagination-hover-bg: var(--lms-surface-sunken);
+  --bs-pagination-focus-color: var(--lms-ink);
+  --bs-pagination-focus-bg: var(--lms-surface-sunken);
   --bs-pagination-active-bg: var(--lms-accent);
   --bs-pagination-active-border-color: var(--lms-accent);
+  --bs-pagination-border-radius: var(--lms-radius-sm);
+  --bs-pagination-disabled-color: var(--lms-muted);
+  --bs-pagination-disabled-bg: var(--lms-surface);
+  --bs-pagination-disabled-border-color: var(--lms-border);
+  gap: 0.25rem;
+}
+
+.page-link {
+  box-shadow: var(--lms-shadow-xs);
 }
 
 /* --- Multimedia ----------------------------------------------------------- */
@@ -306,14 +601,15 @@ textarea:focus-visible,
   aspect-ratio: 16 / 9;
   background-color: var(--lms-ink);
   border: 1px solid var(--lms-border);
-  border-radius: 0.75rem;
+  border-radius: var(--lms-radius);
+  box-shadow: var(--lms-shadow-md);
   display: block;
 }
 
 .lms-tour-list {
   margin: 0;
   padding-left: 1.1rem;
-  color: var(--lms-muted);
+  color: var(--lms-ink-soft);
 }
 
 .lms-tour-list li + li {
@@ -325,44 +621,80 @@ textarea:focus-visible,
 /* A loan is one thing to deal with, not a card in a grid: the accent edge
    marks it as a row in a list the reader works down. */
 .lms-loan-row {
-  border-left: 4px solid var(--lms-accent-soft);
+  border-left: 3px solid var(--lms-accent);
+  transition: box-shadow 140ms ease, transform 140ms ease;
+}
+
+.lms-loan-row:hover {
+  box-shadow: var(--lms-shadow-md);
+}
+
+/* --- Tables --------------------------------------------------------------- */
+
+.table {
+  --bs-table-color: var(--lms-ink);
+  --bs-table-border-color: var(--lms-border);
+  margin-bottom: 0;
 }
 
 .table > :not(caption) > * > * {
   background-color: transparent;
+  padding-block: 0.75rem;
 }
 
 .table thead th {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: 620;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
   color: var(--lms-muted);
+  background-color: var(--lms-surface-sunken);
   border-bottom-color: var(--lms-border);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.table tbody tr:hover > * {
+  background-color: var(--lms-surface-sunken);
 }
 
 /* --- Staff desk ----------------------------------------------------------- */
 
-/* The tabs read as part of the page rather than as a browser widget: paper
-   for the chosen one, nothing but a tint for the rest. */
+/* The tabs read as a segmented control rather than as a browser widget: a
+   sunken track, with the chosen tab raised out of it on white. */
 .nav-tabs {
-  border-bottom-color: var(--lms-border);
+  border-bottom: 0;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background-color: var(--lms-surface-sunken);
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius);
+  display: inline-flex;
 }
 
 .nav-tabs .nav-link {
   color: var(--lms-muted);
   border: 1px solid transparent;
-  font-weight: 500;
+  border-radius: var(--lms-radius-sm);
+  font-weight: 540;
+  padding: 0.4rem 0.9rem;
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 
 .nav-tabs .nav-link:hover {
-  color: var(--lms-accent-dark);
-  border-color: transparent transparent var(--lms-border);
+  color: var(--lms-ink);
+  border-color: transparent;
+  background-color: rgba(255, 255, 255, 0.7);
 }
 
 .nav-tabs .nav-link.active {
-  color: var(--lms-accent-dark);
+  color: var(--lms-accent-darker);
   background-color: var(--lms-surface);
-  border-color: var(--lms-border) var(--lms-border) var(--lms-surface);
+  border-color: var(--lms-border);
+  box-shadow: var(--lms-shadow-xs);
 }
 
 /* Staff tables carry six or seven columns, which no phone can show at once.
@@ -378,19 +710,78 @@ textarea:focus-visible,
 /* An overdue loan is the row a librarian is looking for, so it is tinted as
    well as badged: colour alone would leave it unmarked for a reader who
    cannot see it, and the badge alone would leave it hard to find in a long
-   table. */
-/* Specific enough to beat the transparent cell background set above, which
-   is why the full selector is spelled out rather than reaching for
-   !important. */
+   table. The selector is spelled out in full so it beats the transparent cell
+   background set above, rather than reaching for !important. */
 .table > tbody > tr.lms-row-overdue > * {
-  background-color: #fdf3f1;
+  background-color: #fff5f4;
+}
+
+.table > tbody > tr.lms-row-overdue:hover > * {
+  background-color: #ffecea;
 }
 
 .lms-row-overdue > th:first-child {
-  box-shadow: inset 4px 0 0 var(--lms-danger);
+  box-shadow: inset 3px 0 0 var(--lms-danger);
 }
 
 /* --- Forms ---------------------------------------------------------------- */
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 560;
+  color: var(--lms-ink-soft);
+  margin-bottom: 0.375rem;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--lms-border-strong);
+  border-radius: var(--lms-radius-sm);
+  padding: 0.5625rem 0.75rem;
+  background-color: var(--lms-surface);
+  box-shadow: var(--lms-shadow-xs);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.form-control::placeholder {
+  color: var(--lms-placeholder);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--lms-accent);
+  box-shadow: 0 0 0 4px var(--lms-accent-ring);
+}
+
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: var(--lms-danger);
+}
+
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+  box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.16);
+}
+
+.invalid-feedback {
+  color: var(--lms-danger);
+  font-size: 0.8125rem;
+}
+
+.form-check-input:checked {
+  background-color: var(--lms-accent);
+  border-color: var(--lms-accent);
+}
+
+.form-check-input:focus {
+  border-color: var(--lms-accent);
+  box-shadow: 0 0 0 4px var(--lms-accent-ring);
+}
+
+.form-text {
+  color: var(--lms-muted);
+  font-size: 0.8125rem;
+}
 
 /* Live password requirements. Unmet rules stay readable rather than being
    greyed out of legibility; met rules turn green with a tick, so the state is
@@ -407,20 +798,66 @@ textarea:focus-visible,
 }
 
 .lms-rules .lms-rule-met {
-  color: var(--lms-accent-dark);
-  font-weight: 500;
+  color: var(--lms-success);
+  font-weight: 540;
 }
 
-.form-control:focus {
-  border-color: var(--lms-accent);
-  box-shadow: 0 0 0 0.2rem rgba(31, 93, 69, 0.18);
+/* --- Dialogs -------------------------------------------------------------- */
+
+.modal-content {
+  border: 1px solid var(--lms-border);
+  border-radius: var(--lms-radius-lg);
+  box-shadow: var(--lms-shadow-lg);
+}
+
+.modal-header,
+.modal-footer {
+  border-color: var(--lms-border);
+}
+
+.modal-title {
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.modal-footer {
+  background-color: var(--lms-surface-sunken);
+  border-bottom-left-radius: var(--lms-radius-lg);
+  border-bottom-right-radius: var(--lms-radius-lg);
+}
+
+/* --- Alerts --------------------------------------------------------------- */
+
+.alert {
+  border-radius: var(--lms-radius);
+  border-width: 1px;
+  font-size: 0.9375rem;
+}
+
+.alert-success {
+  --bs-alert-color: var(--lms-success);
+  --bs-alert-bg: var(--lms-accent-soft);
+  --bs-alert-border-color: rgba(21, 120, 90, 0.2);
+}
+
+.alert-danger {
+  --bs-alert-color: var(--lms-danger);
+  --bs-alert-bg: var(--lms-danger-soft);
+  --bs-alert-border-color: rgba(180, 35, 24, 0.2);
+}
+
+.alert-warning {
+  --bs-alert-color: var(--lms-warning);
+  --bs-alert-bg: var(--lms-warning-soft);
+  --bs-alert-border-color: rgba(146, 64, 14, 0.2);
 }
 
 /* --- Feedback and loading ------------------------------------------------- */
 
 .lms-empty {
-  border: 1px dashed var(--lms-border);
-  border-radius: 0.75rem;
+  border: 1px dashed var(--lms-border-strong);
+  border-radius: var(--lms-radius);
+  background-color: var(--lms-surface-sunken);
   padding: 2.5rem 1.5rem;
   text-align: center;
   color: var(--lms-muted);
@@ -429,10 +866,10 @@ textarea:focus-visible,
 /* Grey blocks stand in for content while a request is in flight, so the page
    does not jump when the data arrives. */
 .lms-skeleton {
-  background: linear-gradient(90deg, #ece9e0 25%, #f4f2ec 37%, #ece9e0 63%);
+  background: linear-gradient(90deg, #e9edf3 25%, #f4f7fa 37%, #e9edf3 63%);
   background-size: 400% 100%;
   animation: lms-shimmer 1.3s ease-in-out infinite;
-  border-radius: 0.375rem;
+  border-radius: var(--lms-radius-sm);
   color: transparent;
 }
 
@@ -452,6 +889,11 @@ textarea:focus-visible,
     animation: none;
   }
 
+  .lms-book-card:hover,
+  .btn:active {
+    transform: none;
+  }
+
   * {
     transition-duration: 0.01ms !important;
   }
@@ -461,9 +903,20 @@ textarea:focus-visible,
   max-width: 44rem;
 }
 
+/* --- Footer --------------------------------------------------------------- */
+
 .lms-footer {
   background: var(--lms-surface);
   border-top: 1px solid var(--lms-border);
   color: var(--lms-muted);
-  font-size: 0.925rem;
+  font-size: 0.9375rem;
+}
+
+/* In a joined input group the box-shadow ring would be drawn between the
+   field and the button attached to it. The outline alone marks focus there,
+   and it still clears the 3:1 that WCAG asks of a focus indicator. */
+.input-group > .form-control:focus,
+.input-group > .form-control:focus-visible,
+.input-group > .btn:focus-visible {
+  box-shadow: none;
 }

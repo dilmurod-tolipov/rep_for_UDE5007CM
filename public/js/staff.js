@@ -24,6 +24,7 @@ import { get, post, put, patch, del, formatMoney, formatDate, describeDue } from
 import { showAlert, clearAlert, showSkeleton, showEmpty, setBusy } from './layout.js';
 import { requireUser } from './session.js';
 import { validateForm, applyServerErrors, clearErrorsOnInput, clearFormErrors } from './forms.js';
+import { returnFocusOnClose } from './dialog.js';
 
 const LOANS_PAGE_SIZE = 10;
 const BOOKS_PAGE_SIZE = 10;
@@ -74,6 +75,8 @@ const confirmOk = document.querySelector('#confirm-modal-ok');
 
 const bookModal = new bootstrap.Modal(bookModalElement);
 const confirmModal = new bootstrap.Modal(confirmModalElement);
+returnFocusOnClose(bookModalElement);
+returnFocusOnClose(confirmModalElement);
 
 let loansPage = 1;
 let booksPage = 1;
@@ -205,10 +208,20 @@ function buildTable(headings) {
 
     if (typeof heading === 'string') {
       th.textContent = heading;
+    } else if (heading.hidden) {
+      // The class goes on a span inside the cell, not on the cell itself:
+      // visually-hidden takes an element out of the layout, and a <th> that
+      // leaves the layout collapses its column, so the header band stopped
+      // short of the actions column while the rows below it did not. The
+      // heading is still announced, and the column still has a header.
+      const label = document.createElement('span');
+      label.className = 'visually-hidden';
+      label.textContent = heading.text;
+      th.append(label);
+      if (heading.className) th.className = heading.className;
     } else {
       th.textContent = heading.text;
-      const classes = [heading.className, heading.hidden ? 'visually-hidden' : ''].filter(Boolean);
-      if (classes.length > 0) th.className = classes.join(' ');
+      if (heading.className) th.className = heading.className;
     }
 
     headRow.append(th);
@@ -513,7 +526,7 @@ function renderBooks(books) {
 
     if (book.publishedYear) {
       const year = document.createElement('span');
-      year.className = 'small text-secondary';
+      year.className = 'small text-secondary fw-normal';
       year.textContent = String(book.publishedYear);
       title.append(year);
     }
@@ -848,7 +861,10 @@ function renderSections() {
 
     if (category.description) {
       const description = document.createElement('span');
-      description.className = 'small text-secondary';
+      // fw-normal because the cell is a <th>, whose bold weight the span
+      // would otherwise inherit, leaving the description as heavy as the
+      // section name it sits under.
+      description.className = 'small text-secondary fw-normal';
       description.textContent = category.description;
       name.append(description);
     }

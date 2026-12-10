@@ -11,6 +11,7 @@
 import { get, post, formatDate } from './api.js';
 import { showAlert, clearAlert, showEmpty, setBusy } from './layout.js';
 import { currentUser } from './session.js';
+import { returnFocusOnClose } from './dialog.js';
 
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -35,6 +36,7 @@ const modalAction = document.querySelector('#book-modal-action');
 // would mean replacing the very details the member is reading.
 const modalMessage = document.querySelector('#book-modal-message');
 const modal = new bootstrap.Modal(modalElement);
+returnFocusOnClose(modalElement);
 
 /** Cancels the request still in flight when a newer one starts. */
 let inFlight = null;
@@ -204,7 +206,7 @@ function renderCard(book) {
   card.append(renderCover(book));
 
   const title = document.createElement('h2');
-  title.className = 'h6 mb-1';
+  title.className = 'lms-book-title mb-1';
   title.textContent = book.title;
   card.append(title);
 
@@ -228,7 +230,7 @@ function renderCard(book) {
 
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'btn btn-outline-accent btn-sm mt-auto align-self-start';
+  button.className = 'btn btn-outline-accent btn-sm mt-auto w-100';
   button.textContent = 'Details';
   // The accessible name has to say which book: a screen-reader user listing
   // the buttons on this page would otherwise hear "Details" twelve times.

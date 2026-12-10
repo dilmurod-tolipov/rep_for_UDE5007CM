@@ -9,6 +9,16 @@
       content="That area is for library staff"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- The typeface is the one render-blocking asset the page cannot
+         start without, so it is fetched alongside the stylesheet rather
+         than after the browser has parsed the @font-face rule. -->
+    <link
+      rel="preload"
+      href="/fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
     <link href="/css/styles.css" rel="stylesheet" />
   </head>
@@ -19,7 +29,20 @@
       <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
         <div class="container">
           <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
-            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span class="lms-brand-mark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path d="M12 7.2C12 7.2 10.1 5.2 6.4 5.2H3.6v11.6h2.8c3.7 0 5.6 2 5.6 2" />
+                <path d="M12 7.2c0 0 1.9-2 5.6-2h2.8v11.6h-2.8c-3.7 0-5.6 2-5.6 2" />
+              </svg>
+            </span>
             <span>City Library</span>
           </a>
 

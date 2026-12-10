@@ -6,6 +6,16 @@
     <title>Staff desk — City Library</title>
     <meta name="description" content="Library staff tools: the catalogue, its sections, and every loan on the system." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- The typeface is the one render-blocking asset the page cannot
+         start without, so it is fetched alongside the stylesheet rather
+         than after the browser has parsed the @font-face rule. -->
+    <link
+      rel="preload"
+      href="/fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
     <link href="/css/styles.css" rel="stylesheet" />
   </head>
@@ -16,7 +26,20 @@
       <nav class="navbar navbar-expand-lg lms-navbar" aria-label="Main navigation">
         <div class="container">
           <a class="navbar-brand lms-brand d-flex align-items-center gap-2" href="/">
-            <span class="lms-brand-mark" aria-hidden="true">CL</span>
+            <span class="lms-brand-mark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path d="M12 7.2C12 7.2 10.1 5.2 6.4 5.2H3.6v11.6h2.8c3.7 0 5.6 2 5.6 2" />
+                <path d="M12 7.2c0 0 1.9-2 5.6-2h2.8v11.6h-2.8c-3.7 0-5.6 2-5.6 2" />
+              </svg>
+            </span>
             <span>City Library</span>
           </a>
 
@@ -90,25 +113,25 @@
 
           <div class="row g-3">
             <div class="col-6 col-lg-3">
-              <div class="lms-card h-100 p-3">
+              <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="titles">&mdash;</p>
                 <p class="lms-stat-label mb-0">Titles catalogued</p>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="lms-card h-100 p-3">
+              <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="open">&mdash;</p>
                 <p class="lms-stat-label mb-0">Out on loan</p>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="lms-card h-100 p-3">
+              <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="overdue">&mdash;</p>
                 <p class="lms-stat-label mb-0">Overdue</p>
               </div>
             </div>
             <div class="col-6 col-lg-3">
-              <div class="lms-card h-100 p-3">
+              <div class="lms-stat h-100">
                 <p class="lms-stat-value mb-1" data-stat="charged">&mdash;</p>
                 <p class="lms-stat-label mb-0">Fines charged to date</p>
               </div>
