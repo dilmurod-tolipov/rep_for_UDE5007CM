@@ -30,3 +30,6 @@ REPORT_NOTES.md
 
 # Build artefact: Bootstrap copied out of node_modules for the static host.
 public/vendor/
+
+# Live demonstration credentials: never committed.
+DEMO_ACCOUNTS.md
