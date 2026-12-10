@@ -47,21 +47,40 @@ function requireSecret(name, minLength) {
 /**
  * The CORS allow-list.
  *
- * The application's own public address is always on it. Render supplies that
- * address as RENDER_EXTERNAL_URL, so the deployment does not depend on someone
- * remembering to copy the URL into a second variable after the first deploy -
- * a configuration step that is invisible until a cross-origin call fails.
+ * The application's own public address is always on it, whichever platform is
+ * hosting it, so the deployment does not depend on someone remembering to
+ * copy the URL into a second variable after the first deploy - a
+ * configuration step that is invisible until a cross-origin call fails.
+ *
+ * Render publishes that address as RENDER_EXTERNAL_URL, already a full URL.
+ * Vercel publishes VERCEL_URL, which is the host alone with no scheme, and a
+ * per-deployment host at that; VERCEL_PROJECT_PRODUCTION_URL is the stable
+ * production host and is preferred when present. Both are read, so the same
+ * build runs unchanged on either platform.
  */
+function platformUrls() {
+  const render = (process.env.RENDER_EXTERNAL_URL || '').trim();
+
+  // Vercel gives a bare host, so the scheme has to be added; its deployments
+  // are always served over HTTPS.
+  const vercelHost = (
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    ''
+  ).trim();
+  const vercel = vercelHost ? `https://${vercelHost.replace(/^https?:\/\//, '')}` : '';
+
+  return [render, vercel].map((url) => url.replace(/\/$/, '')).filter(Boolean);
+}
+
 function corsOrigins() {
   const configured = (process.env.CORS_ORIGINS || 'http://localhost:3000')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  const platformUrl = (process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/$/, '');
-
-  if (platformUrl && !configured.includes(platformUrl)) {
-    configured.push(platformUrl);
+  for (const url of platformUrls()) {
+    if (!configured.includes(url)) configured.push(url);
   }
 
   return configured;

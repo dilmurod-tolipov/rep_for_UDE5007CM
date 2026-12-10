@@ -9,7 +9,7 @@ checkout to a working application with data in it.
 | --- | --- | --- |
 | Node.js | 20 or newer | Developed on 24.18.0. `node --version` |
 | npm | 10 or newer | Ships with Node |
-| PostgreSQL | 14 or newer | Local install, or a managed database such as Neon, Render or Supabase |
+| PostgreSQL | 14 or newer | Local install, or a managed database such as Neon, Supabase or Render |
 | Git | any | To clone |
 
 No global npm packages are needed. Everything else is installed into the
@@ -63,7 +63,7 @@ Then edit `.env`. The three values that must be set:
 
 ```ini
 DATABASE_URL=postgresql://user:password@localhost:5432/library
-PGSSL=false          # true for Neon, Render, Supabase or any managed database
+PGSSL=false          # true for Neon, Supabase, Render or any managed database
 JWT_SECRET=          # see below
 ```
 
@@ -161,7 +161,7 @@ A managed database that requires TLS. Set `PGSSL=true`.
 
 **`self-signed certificate in certificate chain`**
 A provider presenting its own certificate. Set `PGSSL_NO_VERIFY=true` — but
-only for that provider, and never for Neon or Render, which both use public
+only for that provider, and never for Neon, which uses public
 certificate authorities. Turning off verification removes the protection
 against a machine-in-the-middle.
 
@@ -187,5 +187,8 @@ hostname with `-pooler` removed.
 ## Deploying
 
 See the [Deployment section of the README](../README.md#deployment).
-`render.yaml` in the project root defines the service; the only manual steps
-are entering the four secret values in the Render dashboard.
+`vercel.json` in the project root defines the deployment. The manual steps are
+entering the environment variables in the Vercel dashboard and running
+`npm run db:deploy` once against the production database — on Vercel that is
+deliberately not part of the build, because preview branches are built too and
+a schema migration should not run from one.

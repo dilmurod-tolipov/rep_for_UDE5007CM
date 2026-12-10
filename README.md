@@ -7,7 +7,8 @@ Coursework artefact for **UDE5007CM Web Development** (Coventry University Group
 
 **Live application: <https://library-management-system-lex8.onrender.com>**
 
-Hosted on Render, with PostgreSQL on Neon. The free plan sleeps the service after
+Hosted on Render, with PostgreSQL on Neon, and configured to deploy to Vercel
+(see [Deployment](#deployment)). The free plan sleeps the service after
 a period of inactivity, so the first request after a quiet spell takes around
 thirty seconds to wake it; everything after that is immediate.
 
@@ -46,7 +47,7 @@ material.
 - **Database:** PostgreSQL (parameterised SQL via `pg`)
 - **Frontend:** HTML, Bootstrap 5, vanilla JavaScript
 - **Testing:** Jest with Supertest, run against a real PostgreSQL database
-- **Hosting:** Render (web service + managed PostgreSQL)
+- **Hosting:** Vercel (serverless functions + static edge), PostgreSQL on Neon
 
 ## Running locally
 
@@ -139,6 +140,8 @@ public/
   js/staff.js       librarian desk: loan list, book CRUD, section management
   js/login.js       sign-in page
   js/register.js    registration page
+  js/dialog.js      returns keyboard focus to whatever opened a dialog
+  fonts/            Inter, self-hosted, one variable file
   img/covers/       the catalogue's cover images, one per ISBN
   media/            the landing page's intro video and its poster frame
 ```
@@ -640,43 +643,70 @@ return — and no amount of clicking through the interface had surfaced it.
 
 ## Deployment
 
-The application is deployed to **Render** as a single web service that serves
-both the REST API and the frontend, with PostgreSQL hosted on **Neon**
-(eu-central-1). The brief names Render as an allowed platform and places no
+The application is deployed to **Vercel**, with PostgreSQL hosted on **Neon**
+(eu-central-1). The brief names Vercel as an allowed platform and places no
 constraint on where the database is hosted.
 
-[`render.yaml`](render.yaml) is a Render Blueprint: the whole service
-definition lives in the repository rather than only in a dashboard, so the
-deployment can be reviewed in a diff and recreated from scratch. It contains no
-secret — every sensitive value is marked `sync: false` and entered in the Render
-dashboard.
+[`vercel.json`](vercel.json) is the deployment as code: the whole configuration
+lives in the repository rather than only in a dashboard, so it can be reviewed
+in a diff and recreated from scratch. It contains no secret — every sensitive
+value is an environment variable entered in the Vercel dashboard.
+
+### Serverless, and what that changes
+
+Vercel does not run a long-lived Node process. It runs the application as a
+**serverless function**: the platform receives the request, starts or reuses an
+instance, hands the request to an exported handler, and may stop the instance
+once it goes quiet. An Express application is already a function of
+`(req, res)`, so [`api/index.js`](api/index.js) does nothing but export it.
+`src/server.js` is untouched and still starts a persistent server for local
+development.
+
+Four consequences, each dealt with explicitly:
+
+| Persistent process | On Vercel |
+| --- | --- |
+| `app.listen(PORT)` binds a port | Nothing binds. The platform invokes the handler, so `api/index.js` exports the app instead of listening |
+| `SIGTERM` drains the pool on shutdown | Instances are frozen and discarded by the platform. The shutdown code still runs locally and on any persistent host; it is simply never reached here |
+| One connection pool for the whole service | One pool **per instance**. `PGPOOL_MAX` is kept small and the Neon **pooled** endpoint is used, so several warm instances cannot exhaust the database's connection limit between them |
+| Rate-limit counters are global | Counters are **per instance**, so the effective limit is looser than the number configured. See *Rate limiting* below |
 
 ### What happens on a deploy
 
 ```
-build:  npm ci --omit=dev && npm run db:deploy
-start:  npm start            →  node src/server.js
-health: GET /api/health
+install: npm install
+build:   npm run build:vendor   →  node scripts/copy-vendor.js
+serve:   public/**              →  static, from the edge
+         everything else        →  api/index.js  (the Express app)
 ```
 
-`npm ci` installs from `package-lock.json`, so the deployed dependency tree is
-the one the test suite ran against; `--omit=dev` leaves Jest and Supertest out.
+`npm run build:vendor` copies Bootstrap's built CSS and JS out of
+`node_modules` into `public/vendor/bootstrap`. On a persistent host
+`src/app.js` serves those files straight from `node_modules`; a serverless
+bundler only ships the files it can see referenced in code, and a directory
+read at runtime is invisible to it, so without this step the pages would
+deploy unstyled. The copy is a build artefact and is gitignored.
 
-`npm run db:deploy` ([`scripts/deploy.js`](scripts/deploy.js)) prepares the
-database in the **build** step, not at start-up. Applying a schema is not
-something several web instances should attempt at the same moment, and the
-build runs exactly once per deploy. Its three steps treat existing data
-differently on purpose:
+The single rewrite in `vercel.json` sends every path to the function. The
+platform checks the filesystem **before** applying rewrites, so anything under
+`public/` — pages, stylesheet, scripts, covers, fonts, the video — is served
+from the edge and never reaches the function; only `/api/*` and genuinely
+missing paths do. The function therefore sees the original URL and routes
+exactly as it does locally, including the styled 404 page.
 
-| Step | On every deploy |
-| --- | --- |
-| Schema | Applied. `db/schema.sql` uses `IF NOT EXISTS` throughout, so an up-to-date database is a no-op |
-| Catalogue | Loaded **only when the `books` table is empty**, so a title a librarian deleted stays deleted |
-| Accounts | Refreshed, so the demonstration credentials always match the platform configuration |
+### The database is prepared deliberately, not on every build
 
-Two guards stop the two mistakes that would be expensive:
+`npm run db:deploy` ([`scripts/deploy.js`](scripts/deploy.js)) applies the
+schema, loads the catalogue if the `books` table is empty, and refreshes the
+demonstration accounts. It is run **from a workstation against the production
+database**, not from the build, for a reason specific to this platform: Vercel
+builds every preview branch as well as production, and a schema migration that
+runs on every build would run from branches that were never meant to touch
+live data.
 
-- The script **refuses to run against a database whose name ends in `test`**.
+Its two guards are unchanged:
+
+- It **refuses to run against a database whose name ends in `test`**.
   `npm test` drops every table in `TEST_DATABASE_URL`; pointing a deployment at
   that same database would mean a test run wiping the live data.
 - In production it **refuses to create the demonstration accounts without
@@ -685,56 +715,81 @@ Two guards stop the two mistakes that would be expensive:
   librarian account with a published password would let any visitor empty the
   catalogue of a publicly reachable application.
 
-Either failure aborts the build with an explanation, so a broken deploy never
-replaces a working one.
-
 ### Runtime configuration
 
-- **Port binding.** Render assigns a port in `PORT` and routes external traffic
-  to it. The server binds `0.0.0.0`, not `localhost`, or the container would be
-  unreachable even though the process started cleanly.
-- **TLS termination and routing** are the platform's: Render terminates HTTPS at
-  its edge and forwards plain HTTP inside the private network, with
-  `X-Forwarded-*` carrying the original protocol and client address.
-  `app.set('trust proxy', 1)` makes Express read them, which matters because
-  rate limiting keys on the client IP — without it every request would appear to
-  come from the proxy and share one budget.
+- **No port binding.** There is no port to bind and no `PORT` to read. This is
+  the one place where the serverless model changes the application's entry
+  point rather than only its surroundings.
+- **TLS termination and routing** are the platform's: Vercel terminates HTTPS
+  at its edge and forwards the request inward, with `X-Forwarded-*` carrying
+  the original protocol and client address. `app.set('trust proxy', 1)` makes
+  Express read them, which matters because rate limiting keys on the client IP
+  — without it every request would appear to come from the proxy and share one
+  budget.
 - **HSTS and `upgrade-insecure-requests`** are sent only in production, where
   TLS actually exists.
 - **The authentication cookie** gains `Secure` in production, so it is never
   sent over plain HTTP.
 - **Database TLS.** `PGSSL=true`, and the certificate is verified against the
   system CA store; Neon presents a certificate from a public CA, so
-  `PGSSL_NO_VERIFY` stays unset. `PGPOOL_MAX=5`, because Neon's pooled endpoint
-  multiplexes connections and the free plan caps how many may be held.
-- **Node version** is pinned with `NODE_VERSION`, so a change to Render's
-  default cannot alter the runtime under a working deployment.
+  `PGSSL_NO_VERIFY` stays unset.
+- **Connection pooling.** `PGPOOL_MAX=3` against Neon's **pooled** endpoint.
+  A serverless platform may hold several warm instances at once and each keeps
+  its own pool, so the figure that matters is instances × pool size rather than
+  pool size alone.
+- **The application's own address** reaches the CORS allow-list without anyone
+  copying it anywhere: Vercel publishes it as `VERCEL_PROJECT_PRODUCTION_URL`
+  (and `VERCEL_URL` per deployment), and
+  [`src/config/env.js`](src/config/env.js) reads both, adding the `https://`
+  that Vercel's host-only value lacks. `RENDER_EXTERNAL_URL` is still read, so
+  the same build runs unchanged on either platform.
 - **Secrets** reach the process only as environment variables set in the
-  dashboard. `.env` is gitignored; `JWT_SECRET` is generated by Render on first
-  deploy and never exists in the repository. The configuration module refuses to
-  start in production with a signing key shorter than 32 characters.
-- **Graceful shutdown.** Render sends `SIGTERM` on every redeploy. The server
-  stops accepting connections, lets requests in flight finish, drains the
-  PostgreSQL pool, and exits — with a ten-second backstop so a stuck request
-  cannot keep the old process alive.
+  dashboard. `.env` is gitignored and `JWT_SECRET` never exists in the
+  repository. The configuration module refuses to start in production with a
+  signing key shorter than 32 characters.
 
-The service is live at <https://library-management-system-lex8.onrender.com>. Pushing to `main` redeploys it.
+### Rate limiting is weaker here, and that is a real trade-off
+
+`express-rate-limit` keeps its counters in the memory of the process holding
+them. With one long-lived process that is exactly the limit configured; with
+several function instances, each counts separately, so an attacker spread
+across instances gets more login attempts than the configured ten per fifteen
+minutes suggests.
+
+It is a weakening, not a hole, and it is worth being precise about what still
+holds: bcrypt at cost 12 keeps every individual attempt expensive, the login
+response does not reveal whether an address is registered, and the password
+policy is enforced on the server. Making the limit exact across instances would
+mean keeping the counters in PostgreSQL — a write on every request, against a
+free-tier database, to tighten a limit that is one layer of several. The
+trade-off is recorded here rather than left for a reader to discover.
 
 ### First deploy
 
 1. Push to `main`.
-2. In Render: **New → Blueprint**, point it at this repository. `render.yaml` is
-   detected and the service is created.
-3. Fill in the values marked `sync: false`: `DATABASE_URL` (the Neon pooled
-   connection string), `SEED_LIBRARIAN_PASSWORD`, `SEED_MEMBER_PASSWORD`, and
-   `CORS_ORIGINS` only if the API will be called from another origin.
-4. Deploy. The build applies the schema and loads the catalogue; the health
-   check must report `"database": "connected"` before the service goes live.
+2. Prepare the database once, from a workstation with `.env` pointing at the
+   production database:
+
+   ```
+   SEED_LIBRARIAN_PASSWORD=... SEED_MEMBER_PASSWORD=... npm run db:deploy
+   ```
+
+3. In Vercel: **Add New → Project**, import this repository. `vercel.json` is
+   detected; leave the framework preset as *Other*.
+4. Add the environment variables under **Settings → Environment Variables**:
+   `DATABASE_URL` (the Neon **pooled** connection string), `JWT_SECRET` (32
+   characters or more), `PGSSL=true`, `PGPOOL_MAX=3`, and `CORS_ORIGINS` only
+   if the API will be called from another origin.
+5. Deploy, then check `GET /api/health` reports `"database": "connected"`.
+
+Pushing to `main` redeploys. [`render.yaml`](render.yaml) is kept in the
+repository: the application runs unmodified on a persistent host too, and the
+contrast between the two is the subject of the section below.
 
 ### Why a managed platform rather than a server of my own
 
 Serving the same application from a self-managed host would mean doing by hand
-what Render does here: a reverse proxy (Nginx) terminating TLS and forwarding to
+what Vercel does here: a reverse proxy (Nginx) terminating TLS and forwarding to
 the Node process; certificates obtained and renewed, typically through Let's
 Encrypt and a timer; a process manager (systemd or PM2) to restart the
 application and start it at boot; firewall rules exposing 80 and 443 and nothing
@@ -774,6 +829,7 @@ to version control. See [`.env.example`](.env.example) for the full list.
 | `SEED_LIBRARIAN_PASSWORD` | Password for the demonstration librarian account; required in production |
 | `SEED_MEMBER_PASSWORD` | Password for the demonstration member account; required in production |
 | `RENDER_EXTERNAL_URL` | Set by Render. Added to the CORS allow-list automatically |
+| `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL` | Set by Vercel. Added to the CORS allow-list automatically, with the scheme supplied |
 
 ## Project layout
 
@@ -796,11 +852,15 @@ db/
   drop.sql         teardown used by npm run db:reset
 scripts/
   migrate.js       applies the schema
-  deploy.js        schema + first-run catalogue + accounts, run by Render's build
+  deploy.js        schema + first-run catalogue + accounts, run before a deploy
+  copy-vendor.js   copies Bootstrap into public/vendor for the static host
   seed.js          loads the sample catalogue
   seed-users.js    creates the demo accounts with hashed passwords
-public/            static frontend assets served by Express
-render.yaml        Render Blueprint: the deployment as code
+public/            static frontend assets, served from the edge in production
+api/
+  index.js         Vercel entry point: exports the Express app as a handler
+vercel.json        Vercel configuration: the deployment as code
+render.yaml        Render Blueprint, kept for the persistent-host comparison
 docs/
   installation.md  installation guide
   user-guide.md    member and librarian guide

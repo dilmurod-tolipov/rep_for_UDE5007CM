@@ -17,6 +17,7 @@
     "db:setup": "npm run db:migrate && npm run db:seed && npm run db:seed:users",
     "db:seed:users": "node scripts/seed-users.js",
     "db:deploy": "node scripts/deploy.js",
+    "build:vendor": "node scripts/copy-vendor.js",
     "test": "jest --runInBand",
     "test:watch": "jest --watch --runInBand",
     "test:coverage": "jest --coverage --runInBand"

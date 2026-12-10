@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:vendor",
+  "framework": null,
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 15,
+      "includeFiles": "public/**"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "regions": ["fra1"]
+}
