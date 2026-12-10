@@ -11,6 +11,8 @@ const authRouter = require('./routes/auth');
 const booksRouter = require('./routes/books');
 const categoriesRouter = require('./routes/categories');
 const loansRouter = require('./routes/loans');
+const usersRouter = require('./routes/users');
+const auditRouter = require('./routes/audit');
 const healthRouter = require('./routes/health');
 
 const app = express();
@@ -67,6 +69,8 @@ app.use('/api', authRouter);
 app.use('/api', booksRouter);
 app.use('/api', categoriesRouter);
 app.use('/api', loansRouter);
+app.use('/api', usersRouter);
+app.use('/api', auditRouter);
 
 // Unmatched API route, then the single error-to-response boundary. Both must be
 // registered after every route.

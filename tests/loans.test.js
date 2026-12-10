@@ -444,3 +444,135 @@ describe('GET /api/loans/:id', () => {
     await member.as(api().get('/api/loans/my')).expect(200);
   });
 });
+
+describe('issuing a loan at the desk', () => {
+  it('lets a librarian issue a copy to a named member', async () => {
+    const librarian = await signInAsLibrarian();
+    const member = await createMember({ email: 'at-the-desk@library.test' });
+    const book = await createBook({ totalCopies: 2 });
+
+    const response = await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: member.id }))
+      .expect(201);
+
+    expect(response.body.loan.member.id).toBe(member.id);
+    expect(response.body.loan.member.email).toBe('at-the-desk@library.test');
+
+    const row = await db.queryOne('SELECT available_copies FROM books WHERE id = $1', [book.id]);
+    expect(row.available_copies).toBe(1);
+  });
+
+  it('records who issued it, not only who holds it', async () => {
+    const librarian = await signInAsLibrarian();
+    const member = await createMember({ email: 'held-by@library.test' });
+    const book = await createBook();
+
+    await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: member.id }))
+      .expect(201);
+
+    const entry = await db.queryOne(
+      "SELECT user_id, action, details FROM audit_log WHERE action = 'loan.issue'",
+    );
+
+    // The trail answers "who did this", so it holds the librarian's id even
+    // though the loan belongs to the member.
+    expect(entry.user_id).toBe(librarian.user.id);
+    expect(entry.details.issuedTo).toBe('held-by@library.test');
+  });
+
+  it('refuses to put a loan on a librarian\'s own ticket', async () => {
+    const librarian = await signInAsLibrarian();
+    const book = await createBook();
+
+    const response = await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: librarian.user.id }))
+      .expect(409);
+
+    expect(response.body.error.message).toMatch(/do not borrow on their own ticket/i);
+  });
+
+  it('makes a librarian name the member, rather than defaulting to themselves', async () => {
+    const librarian = await signInAsLibrarian();
+    const book = await createBook();
+
+    const response = await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id }))
+      .expect(422);
+
+    expect(invalidFields(response)).toContain('userId');
+  });
+
+  it('refuses to issue to a suspended account', async () => {
+    const librarian = await signInAsLibrarian();
+    const member = await createMember({ email: 'frozen@library.test', isActive: false });
+    const book = await createBook();
+
+    const response = await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: member.id }))
+      .expect(409);
+
+    expect(response.body.error.message).toMatch(/suspended/i);
+  });
+
+  it('answers 404 for a member who does not exist', async () => {
+    const librarian = await signInAsLibrarian();
+    const book = await createBook();
+
+    await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: 999999 }))
+      .expect(404);
+  });
+
+  it('names the member in a refusal, rather than saying "you"', async () => {
+    const librarian = await signInAsLibrarian();
+    const member = await createMember({ email: 'late@library.test', fullName: 'Ada Lovelace' });
+    const category = await createCategory();
+    const overdueBook = await createBook({ categoryId: category.id });
+    const wanted = await createBook({
+      categoryId: category.id,
+      title: 'Wanted',
+      isbn: '9780000000301',
+    });
+
+    await createOverdueLoan({ userId: member.id, bookId: overdueBook.id });
+
+    const response = await librarian
+      .as(api().post('/api/loans').send({ bookId: wanted.id, userId: member.id }))
+      .expect(409);
+
+    // The librarian is reading this message, so it has to be about the member
+    // standing at the desk and not about the person signed in.
+    expect(response.body.error.message).toMatch(/^Ada Lovelace has 1 overdue item/);
+    expect(response.body.error.message).not.toMatch(/\byou\b/i);
+  });
+});
+
+describe('GET /api/audit', () => {
+  it('is closed to members', async () => {
+    const member = await signInAsMember();
+    await member.as(api().get('/api/audit')).expect(403);
+  });
+
+  it('returns the trail of privileged actions, newest first', async () => {
+    const librarian = await signInAsLibrarian();
+    const member = await createMember({ email: 'trail@library.test' });
+    const book = await createBook();
+
+    await librarian
+      .as(api().post('/api/loans').send({ bookId: book.id, userId: member.id }))
+      .expect(201);
+
+    const response = await librarian.as(api().get('/api/audit')).expect(200);
+
+    expect(response.body.entries.length).toBeGreaterThan(0);
+    expect(response.body.entries[0]).toMatchObject({
+      action: 'loan.issue',
+      entity: 'loan',
+      by: librarian.user.fullName,
+    });
+
+    const times = response.body.entries.map((e) => new Date(e.at).getTime());
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+  });
+});

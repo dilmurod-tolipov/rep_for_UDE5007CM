@@ -5,13 +5,15 @@ const db = require('../db');
 const auditRepository = require('../repositories/audit-repository');
 const bookRepository = require('../repositories/book-repository');
 const loanRepository = require('../repositories/loan-repository');
+const userRepository = require('../repositories/user-repository');
 const loanPolicy = require('../services/loan-policy');
 const AppError = require('../utils/app-error');
 
 /**
- * POST /api/loans   (any signed-in user)
+ * POST /api/loans
  *
- * Borrows a copy. Body: { bookId }
+ * Takes a copy off the shelf. Body: { bookId } for a member borrowing for
+ * themselves, { bookId, userId } for a librarian issuing at the desk.
  *
  * The whole operation is one transaction, because two tables change together:
  * a loan row appears and the book loses an available copy. If either half
@@ -21,7 +23,38 @@ const AppError = require('../utils/app-error');
  */
 async function borrow(req, res) {
   const { bookId } = req.body;
-  const userId = req.user.id;
+
+  // A librarian is issuing to someone else; a member is borrowing for
+  // themselves. Everything below is the same transaction either way, but the
+  // refusals have to name the right person, because "you have 2 overdue
+  // items" is wrong and confusing when read by the librarian at the desk.
+  const onBehalf = req.user.role === 'librarian';
+  const userId = onBehalf ? req.body.userId : req.user.id;
+
+  let borrower = req.user;
+
+  if (onBehalf) {
+    borrower = await userRepository.findById(userId);
+
+    if (!borrower) {
+      throw AppError.notFound('No member was found with that id.');
+    }
+
+    if (borrower.role === 'librarian') {
+      throw AppError.conflict(
+        'Library staff do not borrow on their own ticket. Issue this to a member instead.',
+      );
+    }
+
+    if (!borrower.is_active) {
+      throw AppError.conflict(
+        `${borrower.full_name}'s account is suspended, so nothing can be issued to it.`,
+      );
+    }
+  }
+
+  const who = onBehalf ? borrower.full_name : 'You';
+  const has = onBehalf ? 'has' : 'have';
 
   const loan = await db.withTransaction(async (client) => {
     // Lock the book row first. Availability is read and then written, so
@@ -35,7 +68,7 @@ async function borrow(req, res) {
 
     const existing = await loanRepository.findOpenForBook(userId, bookId, client);
     if (existing) {
-      throw AppError.conflict('You already have this title on loan.');
+      throw AppError.conflict(`${who} already ${has} this title on loan.`);
     }
 
     const { open_loans: openLoans, overdue_loans: overdueLoans } =
@@ -43,14 +76,16 @@ async function borrow(req, res) {
 
     if (overdueLoans > 0) {
       throw AppError.conflict(
-        `You have ${overdueLoans} overdue ${overdueLoans === 1 ? 'item' : 'items'}. ` +
-          `Please return ${overdueLoans === 1 ? 'it' : 'them'} before borrowing anything else.`,
+        `${who} ${has} ${overdueLoans} overdue ${overdueLoans === 1 ? 'item' : 'items'}. ` +
+          `${onBehalf ? 'They must' : 'Please'} return ` +
+          `${overdueLoans === 1 ? 'it' : 'them'} before borrowing anything else.`,
       );
     }
 
     if (openLoans >= config.maxActiveLoans) {
       throw AppError.conflict(
-        `You already have ${openLoans} items on loan, which is the limit of ${config.maxActiveLoans}.`,
+        `${who} already ${has} ${openLoans} items on loan, ` +
+          `which is the limit of ${config.maxActiveLoans}.`,
       );
     }
 
@@ -67,7 +102,7 @@ async function borrow(req, res) {
       // The partial unique index is the real guarantee behind the check above,
       // and it is what would catch two simultaneous requests from one member.
       if (loanRepository.isDuplicateOpenLoan(error)) {
-        throw AppError.conflict('You already have this title on loan.');
+        throw AppError.conflict(`${who} already ${has} this title on loan.`);
       }
       throw error;
     }
@@ -78,11 +113,17 @@ async function borrow(req, res) {
 
     await auditRepository.record(
       {
-        userId,
-        action: 'loan.borrow',
+        // The actor, not the borrower: an entry reading "Layla issued this"
+        // is the useful one when a loan is queried later.
+        userId: req.user.id,
+        action: onBehalf ? 'loan.issue' : 'loan.borrow',
         entity: 'loan',
         entityId: loanId,
-        details: { bookId, dueAt: dueAt.toISOString() },
+        details: {
+          bookId,
+          dueAt: dueAt.toISOString(),
+          ...(onBehalf ? { issuedTo: borrower.email } : {}),
+        },
       },
       client,
     );

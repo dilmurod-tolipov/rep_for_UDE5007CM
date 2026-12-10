@@ -5,9 +5,13 @@ const { body, param, query } = require('express-validator');
 const loanRepository = require('../repositories/loan-repository');
 
 /**
- * Borrowing takes only a book id: who is borrowing comes from the
- * authenticated token, never from the request body. Accepting a userId here
- * would let any member create a loan in someone else's name.
+ * Who a loan is for depends on who is asking.
+ *
+ * For a member it comes from the authenticated token and nowhere else:
+ * accepting a userId from them would let anyone create a loan in someone
+ * else's name. For a librarian it is required, because the desk issues books
+ * to the member standing in front of it, and staff have no ticket of their
+ * own to borrow on.
  */
 const borrowRules = [
   body('bookId')
@@ -18,10 +22,30 @@ const borrowRules = [
     .withMessage('bookId must be a positive whole number.')
     .toInt(),
 
-  body('userId')
-    .not()
-    .exists()
-    .withMessage('userId cannot be set: a loan is always created for the signed-in user.'),
+  // A member may never name the borrower: accepting a userId from them would
+  // let anyone create a loan against someone else's account. A librarian must
+  // name one, because the desk issues books to the person in front of it and
+  // staff do not borrow on their own ticket.
+  body('userId').custom((value, { req }) => {
+    const isLibrarian = req.user && req.user.role === 'librarian';
+
+    if (!isLibrarian) {
+      if (value !== undefined) {
+        throw new Error('userId cannot be set: a loan is always created for the signed-in user.');
+      }
+      return true;
+    }
+
+    if (value === undefined) {
+      throw new Error('Name the member this loan is for. Library staff do not borrow on their own ticket.');
+    }
+
+    if (!Number.isInteger(Number(value)) || Number(value) < 1) {
+      throw new Error('userId must be a positive whole number.');
+    }
+
+    return true;
+  }),
 ];
 
 /** Rules for any route addressing a single loan by id. */
