@@ -14,14 +14,14 @@
     "db:migrate": "node scripts/migrate.js",
     "db:reset": "node scripts/migrate.js --reset",
     "db:seed": "node scripts/seed.js",
-    "db:setup": "npm run db:migrate && npm run db:seed && npm run db:seed:users",
+    "db:seed:demo": "node scripts/seed-demo.js",
+    "db:setup": "npm run db:migrate && npm run db:seed && npm run db:seed:users && npm run db:seed:demo",
     "db:seed:users": "node scripts/seed-users.js",
     "db:deploy": "node scripts/deploy.js",
     "build:vendor": "node scripts/copy-vendor.js",
     "test": "jest --runInBand",
     "test:watch": "jest --watch --runInBand",
-    "test:coverage": "jest --coverage --runInBand",
-    "db:seed:demo": "node scripts/seed-demo.js"
+    "test:coverage": "jest --coverage --runInBand"
   },
   "keywords": [
     "express",
