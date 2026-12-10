@@ -33,7 +33,8 @@ commit history for how the system evolved.
 
 | Document | What it covers |
 | --- | --- |
-| [`docs/installation.md`](docs/installation.md) | Getting it running on a new machine, with troubleshooting |
+| [`docs/running-on-a-new-pc.md`](docs/running-on-a-new-pc.md) | **Start here on a machine that has never run this.** Step by step from nothing installed to a working application |
+| [`docs/installation.md`](docs/installation.md) | The fuller installation reference, including deployment and troubleshooting |
 | [`docs/user-guide.md`](docs/user-guide.md) | Using the application, for members and for librarians |
 | [`docs/api.md`](docs/api.md) | Complete REST API reference |
 | [`docs/er-diagram.md`](docs/er-diagram.md) | The database schema, the diagram, and why it is shaped that way |
@@ -928,7 +929,8 @@ api/
 vercel.json        Vercel configuration: the deployment as code
 render.yaml        Render Blueprint, kept for the persistent-host comparison
 docs/
-  installation.md  installation guide
+  running-on-a-new-pc.md  setting it up from nothing, step by step
+  installation.md  installation reference
   user-guide.md    member and librarian guide
   api.md           REST API reference
   er-diagram.md    schema documentation

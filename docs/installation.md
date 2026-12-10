@@ -3,6 +3,11 @@
 How to get the Library Management System running on a new machine, from a bare
 checkout to a working application with data in it.
 
+> Setting it up on a machine that has nothing installed — no Node, no
+> PostgreSQL — is covered step by step, with Windows commands, in
+> [`running-on-a-new-pc.md`](running-on-a-new-pc.md). This document is the
+> reference: every option, the deployment notes, and the troubleshooting table.
+
 ## Requirements
 
 | | Version | Notes |
@@ -90,19 +95,26 @@ That is three steps in one — schema, catalogue, demonstration accounts:
 
 ```bash
 npm run db:migrate      # creates tables, constraints, indexes, triggers
-npm run db:seed         # 5 sections and 13 books
-npm run db:seed:users    # librarian@library.test and member@library.test
+npm run db:seed         # 7 sections and 32 books
+npm run db:seed:users   # librarian@library.test and member@library.test
+npm run db:seed:demo    # 11 members and 28 loans, so the desk has figures
 ```
 
 All three are safe to run again. `npm run db:reset` drops everything first and
 starts over, which is the quickest way back to a clean state.
 
-Expected output from the last step:
+Expected output from the last two steps:
 
 ```
 [seed:users] librarian@library.test (librarian), id 1
 [seed:users] member@library.test (member), id 2
+[seed:demo] members added: 11
+[seed:demo] loans added: 28 (0 already there or unavailable)
+[seed:demo] now: 12 members, 12 out on loan, 3 overdue, $10.75 charged
 ```
+
+Without that last step the application runs perfectly and shows nothing: no
+members, no loans, every figure on the staff desk a zero.
 
 ## 5. Run it
 
@@ -143,7 +155,7 @@ The suite drops and rebuilds every table in that database on each run, so it
 before any test executes: the variable must be set, it must differ from
 `DATABASE_URL`, and its database name must end in `test`.
 
-Expected: `Tests: 134 passed, 134 total`, in roughly 90 seconds against a
+Expected: `Tests: 165 passed, 165 total`, in roughly 100 seconds against a
 managed database, faster against a local one.
 
 ## Troubleshooting
