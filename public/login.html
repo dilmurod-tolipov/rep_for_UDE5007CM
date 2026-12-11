@@ -153,13 +153,17 @@
 
           <div class="lms-card p-4 mt-3">
             <h2 class="h6 text-uppercase text-secondary mb-2">Demonstration accounts</h2>
-            <p class="small text-secondary mb-2">
+            <p class="small text-secondary mb-2" data-demo-note>
               This coursework deployment is seeded with two accounts so the system can be
               tried without registering.
             </p>
             <ul class="small mb-0">
-              <li><code>member@library.test</code> — an ordinary borrower</li>
-              <li><code>librarian@library.test</code> — library staff</li>
+              <li data-demo-account="member@library.test">
+                <code>member@library.test</code> — an ordinary borrower
+              </li>
+              <li data-demo-account="librarian@library.test">
+                <code>librarian@library.test</code> — library staff
+              </li>
             </ul>
           </div>
         </div>

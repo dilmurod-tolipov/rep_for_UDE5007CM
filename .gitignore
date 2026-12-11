@@ -33,3 +33,10 @@ public/vendor/
 
 # Live demonstration credentials: never committed.
 DEMO_ACCOUNTS.md
+
+# Written by `npm run start:here`: a private PostgreSQL and its signing key.
+.localdb/
+.env.local
+
+# Editor and agent tooling, not part of the project.
+.claude/

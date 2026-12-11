@@ -92,6 +92,12 @@ const config = {
   port: Number.parseInt(process.env.PORT, 10) || 3000,
 
   databaseUrl: requireEnv('DATABASE_URL'),
+  // Every statement is logged while developing, which is how the N+1 in the
+  // member register was spotted. It is off in production and in tests, and
+  // DB_LOG turns it off anywhere: `npm run start:here` uses that, because a
+  // wall of SQL is not what someone seeing the application for the first
+  // time should be reading.
+  logQueries: boolEnv('DB_LOG', nodeEnv === 'development'),
   // Managed PostgreSQL requires TLS; a local instance normally does not.
   databaseSsl: boolEnv('PGSSL', isProduction),
   // The server certificate is verified against the system CA store by default.

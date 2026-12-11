@@ -81,3 +81,52 @@ form.addEventListener('submit', async (event) => {
     showAlert('#form-message', error.message, 'danger');
   }
 });
+
+/*
+ * On a copy running on this machine, show the passwords next to the two
+ * accounts and let them be filled in with one click. Someone who has just
+ * started the application has no way of knowing what they are, and hunting
+ * through the documentation for a password is a poor first minute.
+ *
+ * Only on localhost. The deployed site reaches this code too, and there the
+ * accounts are real: their passwords are not in the repository and are not
+ * written here. The values below are the development defaults, which the
+ * seeding script refuses to use when NODE_ENV=production, so a deployment
+ * never has an account these would open.
+ */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', ''];
+
+if (LOCAL_HOSTS.includes(window.location.hostname)) {
+  const accounts = [
+    { email: 'librarian@library.test', password: 'Librarian#2026' },
+    { email: 'member@library.test', password: 'Member#2026' },
+  ];
+
+  document.querySelectorAll('[data-demo-account]').forEach((item) => {
+    const account = accounts.find((candidate) => candidate.email === item.dataset.demoAccount);
+    if (!account) return;
+
+    const code = document.createElement('code');
+    code.className = 'ms-1';
+    code.textContent = account.password;
+
+    const fill = document.createElement('button');
+    fill.type = 'button';
+    fill.className = 'btn btn-link btn-sm p-0 ms-2 align-baseline';
+    fill.textContent = 'Use this';
+    fill.addEventListener('click', () => {
+      form.elements.email.value = account.email;
+      form.elements.password.value = account.password;
+      form.elements.email.focus();
+    });
+
+    item.append(' \u00b7 ', code, fill);
+  });
+
+  const note = document.querySelector('[data-demo-note]');
+  if (note) {
+    note.textContent =
+      'This copy is running on your computer, so the passwords are shown. ' +
+      'They are the development defaults and cannot be used on a deployed site.';
+  }
+}

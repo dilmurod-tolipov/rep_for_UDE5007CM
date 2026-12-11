@@ -44,7 +44,8 @@ async function query(text, params = []) {
   // Development only. Production stays quiet because the log would carry query
   // shapes into whatever collects it, and the test run stays quiet because a
   // line per statement buries the thing a failing test is trying to tell you.
-  if (config.nodeEnv === 'development') {
+  // DB_LOG=false silences it anywhere.
+  if (config.logQueries) {
     const duration = Date.now() - startedAt;
     console.log(`[db] ${duration}ms, ${result.rowCount} row(s): ${collapse(text)}`);
   }

@@ -10,7 +10,7 @@ Every endpoint is under `/api`. Requests and responses are JSON
 
 This document is the reference. The reasoning behind the design — why copy
 counts are derived, why deletion is restricted, why fines are stored in cents —
-is in the [README](../README.md#api).
+is in the [README](design-notes.md#the-api).
 
 ## Contents
 
