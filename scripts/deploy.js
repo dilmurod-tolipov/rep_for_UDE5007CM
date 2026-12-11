@@ -6,7 +6,7 @@
  *
  *   npm run db:deploy
  *
- * Run from Render's build command, once per deploy, rather than from the web
+ * Run once per deploy, by hand or from a build command, rather than from the web
  * process at start-up: changing a schema is not something several instances
  * should attempt at the same moment.
  *

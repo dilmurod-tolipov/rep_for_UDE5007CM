@@ -178,7 +178,6 @@ to version control. See [`.env.example`](.env.example) for the full list.
 | `TEST_DATABASE_URL` | Separate database the test suite rebuilds on every run |
 | `SEED_LIBRARIAN_PASSWORD` | Password for the demonstration librarian account; required in production |
 | `SEED_MEMBER_PASSWORD` | Password for the demonstration member account; required in production |
-| `RENDER_EXTERNAL_URL` | Set by Render. Added to the CORS allow-list automatically |
 | `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL` | Set by Vercel. Added to the CORS allow-list automatically, with the scheme supplied |
 
 ---

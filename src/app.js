@@ -17,7 +17,7 @@ const healthRouter = require('./routes/health');
 
 const app = express();
 
-// Render and similar platforms terminate TLS at a reverse proxy, so the real
+// A hosting platform terminates TLS at a reverse proxy, so the real
 // client protocol and IP arrive in X-Forwarded-* headers. Rate limiting keys on
 // that address, so without this every request would appear to come from the
 // proxy and share one budget.

@@ -739,8 +739,7 @@ Its two guards are unchanged:
   copying it anywhere: Vercel publishes it as `VERCEL_PROJECT_PRODUCTION_URL`
   (and `VERCEL_URL` per deployment), and
   [`src/config/env.js`](../src/config/env.js) reads both, adding the `https://`
-  that Vercel's host-only value lacks. `RENDER_EXTERNAL_URL` is still read, so
-  the same build runs unchanged on either platform.
+  that Vercel's host-only value lacks.
 - **Secrets** reach the process only as environment variables set in the
   dashboard. `.env` is gitignored and `JWT_SECRET` never exists in the
   repository. The configuration module refuses to start in production with a
@@ -808,12 +807,11 @@ trade-off is recorded here rather than left for a reader to discover.
 
 Pushing to `main` redeploys.
 
-The application was first deployed to Render, a persistent host, and ran there
-unmodified: nothing in `src/` knows which platform it is on, and the two
-differences that exist — how the public URL is discovered, and the rate limiter
-described above — are handled in configuration rather than in the application.
-That Render configuration has been removed now that Vercel is the deployment,
-but the contrast between the two models is the subject of the section below.
+Nothing in `src/` knows which platform it is on. The two things that differ
+between a serverless host and a persistent one — how the public address is
+discovered, and the rate limiter described above — are handled in
+configuration, so the same build would run on either. The contrast between
+the two models is the subject of the section below.
 
 ### Why a managed platform rather than a server of my own
 

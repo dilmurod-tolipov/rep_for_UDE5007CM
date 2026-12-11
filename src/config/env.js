@@ -3,8 +3,8 @@
 const path = require('node:path');
 const dotenv = require('dotenv');
 
-// Load variables from .env when present. In production (Render) the variables are
-// injected by the platform, so a missing .env file is not an error.
+// Load variables from .env when present. In production the variables are
+// injected by the hosting platform, so a missing .env file is not an error.
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -52,25 +52,22 @@ function requireSecret(name, minLength) {
  * copy the URL into a second variable after the first deploy - a
  * configuration step that is invisible until a cross-origin call fails.
  *
- * Render publishes that address as RENDER_EXTERNAL_URL, already a full URL.
  * Vercel publishes VERCEL_URL, which is the host alone with no scheme, and a
  * per-deployment host at that; VERCEL_PROJECT_PRODUCTION_URL is the stable
- * production host and is preferred when present. Both are read, so the same
- * build runs unchanged on either platform.
+ * production host and is preferred when present.
  */
 function platformUrls() {
-  const render = (process.env.RENDER_EXTERNAL_URL || '').trim();
-
   // Vercel gives a bare host, so the scheme has to be added; its deployments
   // are always served over HTTPS.
-  const vercelHost = (
+  const host = (
     process.env.VERCEL_PROJECT_PRODUCTION_URL ||
     process.env.VERCEL_URL ||
     ''
   ).trim();
-  const vercel = vercelHost ? `https://${vercelHost.replace(/^https?:\/\//, '')}` : '';
 
-  return [render, vercel].map((url) => url.replace(/\/$/, '')).filter(Boolean);
+  if (!host) return [];
+
+  return [`https://${host.replace(/^https?:\/\//, '').replace(/\/$/, '')}`];
 }
 
 function corsOrigins() {
