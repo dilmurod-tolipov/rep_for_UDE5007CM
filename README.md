@@ -58,10 +58,12 @@ including installing PostgreSQL in the first place.
 
 ```
 npm install
-cp .env.example .env     # then fill in DATABASE_URL and JWT_SECRET
 npm run db:setup
 npm start
 ```
+
+with a `.env` copied from `.env.example` and `DATABASE_URL` and `JWT_SECRET`
+filled in first. The guide gives the Windows commands for each step.
 
 ---
 
