@@ -40,3 +40,10 @@ DEMO_ACCOUNTS.md
 
 # Editor and agent tooling, not part of the project.
 .claude/
+
+# Submission documents, not part of the application.
+REPORT.md
+REPORT.docx
+
+# Assembled submission files, not part of the application.
+submission/
