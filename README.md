@@ -39,6 +39,12 @@ npm run start:here
 
 Then open <http://localhost:3000>.
 
+On Windows, if `npm` is refused with *"running scripts is disabled on this
+system"*, type `npm.cmd` instead of `npm` in each command. That is Windows
+blocking PowerShell scripts, not a problem with the project;
+[`docs/installation.md`](docs/installation.md#running-scripts-is-disabled-on-this-system)
+explains it.
+
 `npm run start:here` runs a private copy of PostgreSQL out of the project
 folder, builds the database, fills it with 32 books, 13 accounts and a history
 of loans, and starts the application. The first run downloads that copy of

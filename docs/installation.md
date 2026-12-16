@@ -59,6 +59,12 @@ npm run start:here
 Then open <http://localhost:3000>. The sign-in page shows the demonstration
 passwords, because the site is running on your own machine.
 
+> **If `npm` is refused with "running scripts is disabled on this system"**,
+> type **`npm.cmd`** instead of `npm` in every command — `npm.cmd install`,
+> `npm.cmd run start:here`. Nothing else changes. This is explained under
+> [when something goes wrong](#when-something-goes-wrong), and it is common on
+> a machine that has never been used for development.
+
 `npm run start:here` runs a private copy of PostgreSQL from inside the project
 folder. It creates the database, loads 32 books, 13 accounts and a history of
 loans, and starts the application, printing each step as it goes. The first run
@@ -407,6 +413,7 @@ Nothing needs reinstalling or reseeding. To wipe the data and start fresh,
 
 | What you see | What it means |
 | --- | --- |
+| `npm : File ...\npm.ps1 cannot be loaded because running scripts is disabled` | Windows blocks PowerShell scripts by default. Type `npm.cmd` instead of `npm` — see below |
 | `'node' is not recognised` | Node is not installed, or PowerShell was open during the install. Close it and open a new one |
 | `'psql' is not recognised` | PostgreSQL is installed but not on the `PATH` — see step 2 |
 | `ECONNREFUSED 127.0.0.1:5432` | PostgreSQL is not running. Search Windows for *Services*, find `postgresql-x64-17`, and start it |
@@ -417,6 +424,49 @@ Nothing needs reinstalling or reseeding. To wipe the data and start fresh,
 | `EADDRINUSE: address already in use :::3000` | Something is already on port 3000, probably an earlier copy of this server. Close it, or set `PORT=3001` in `.env` |
 | `relation "books" does not exist` | The tables were never created. Run `npm run db:setup` |
 | The page loads but is unstyled | `npm install` did not finish. Run it again and watch for errors |
+
+### "Running scripts is disabled on this system"
+
+In full:
+
+```
+npm : File C:\Program Files\nodejs\npm.ps1 cannot be loaded because running
+scripts is disabled on this system.
+```
+
+Nothing is wrong with Node or with this project. Windows ships with PowerShell
+script execution switched off, and npm installs a PowerShell wrapper,
+`npm.ps1`, which is what gets blocked. It is common on a machine that has never
+been used for development.
+
+**The fix that always works, and changes nothing on the computer:** type
+`npm.cmd` instead of `npm`.
+
+```powershell
+npm.cmd install
+```
+
+```powershell
+npm.cmd run start:here
+```
+
+`npm.cmd` is the batch wrapper beside `npm.ps1` in the same folder, it is not
+affected by the policy, and it behaves identically. This is the right choice on
+someone else's machine, where changing a security setting would be rude.
+
+**The permanent fix, on your own machine**, allows locally written scripts to
+run for your user account only. It does not need administrator rights:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+Answer **Y**, then close and reopen PowerShell. `npm` then works normally.
+`RemoteSigned` still blocks unsigned scripts downloaded from the internet, so
+it is a modest change rather than switching the protection off.
+
+**Or avoid PowerShell.** Press Windows+R, type `cmd`, and run the commands
+there; the classic Command Prompt has no execution policy.
 
 The full text of each message, and the less common ones, are in
 [Error messages in full](#error-messages-in-full) below.
