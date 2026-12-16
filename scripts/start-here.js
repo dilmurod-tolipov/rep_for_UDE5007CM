@@ -94,6 +94,29 @@ const say = (message) => console.log(`\n  ${message}`);
 // skipped, so they are plain lines with a marker instead.
 const step = (message) => console.log(`\n  -> ${message}`);
 
+/** Whether a process id belongs to something still alive. */
+function isRunning(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    // Signal 0 performs the permission and existence checks without
+    // delivering anything, which is the portable way to ask this.
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+/** Waits for a process to go away, giving up after `limit` milliseconds. */
+async function waitForExit(pid, limit) {
+  const deadline = Date.now() + limit;
+  while (Date.now() < deadline) {
+    if (!isRunning(pid)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return !isRunning(pid);
+}
+
 /** Free TCP port, so a PostgreSQL already on 5432 is never disturbed. */
 function freePort(preferred) {
   return new Promise((resolve) => {
@@ -189,6 +212,15 @@ function run(script, env) {
 }
 
 async function main() {
+  const major = Number(process.versions.node.split('.')[0]);
+  if (major < 20) {
+    console.error(`\n  This needs Node.js 20 or newer. This is ${process.version}.`);
+    console.error('  Install the current LTS from https://nodejs.org, then');
+    console.error('  close this window, open a new one and try again.\n');
+    process.exit(1);
+  }
+
+
   console.log('\n  City Library — starting with nothing installed');
   console.log('  ' + '-'.repeat(52));
 
@@ -213,14 +245,41 @@ async function main() {
 
   // A cluster killed rather than stopped leaves its lock file behind, and
   // PostgreSQL then refuses to start on the grounds that it is already
-  // running. Nothing is: no process holds this directory at this point.
+  // running. Sometimes it is: a server from a previous run can still be
+  // alive and holding the shared memory, and deleting the lock from under it
+  // only produces a more confusing failure. So the lock is believed until
+  // the process it names is shown to be gone.
   const lock = path.join(DATA_DIR, 'postmaster.pid');
   if (clusterExists && fs.existsSync(lock)) {
-    try {
-      fs.rmSync(lock);
-      say('Cleared a lock file left by a previous run.');
-    } catch {
-      /* if it cannot be removed, start() will say so with the log attached */
+    const owner = Number.parseInt(
+      String(fs.readFileSync(lock, 'utf8')).split('\n')[0].trim(),
+      10,
+    );
+
+    if (Number.isInteger(owner) && owner > 0 && isRunning(owner)) {
+      say('A database from an earlier run is still going. Stopping it…');
+      try {
+        process.kill(owner, 'SIGTERM');
+      } catch {
+        /* reported below if it makes no difference */
+      }
+      await waitForExit(owner, 15000);
+    }
+
+    if (!isRunning(owner)) {
+      try {
+        fs.rmSync(lock);
+      } catch {
+        /* start() will say so, with the database's own output attached */
+      }
+    } else {
+      throw new StartupError(
+        `a database from an earlier run is still using this folder ` +
+          `(process ${owner}). Close the window it is running in, or restart ` +
+          `the computer, and try again`,
+        null,
+        [],
+      );
     }
   }
 
@@ -264,9 +323,17 @@ async function main() {
     throw new StartupError('the database would not start', error, log);
   }
 
+  // Port 3000 is popular — another dev server, or something the person has
+  // no idea is running — and losing it used to end in a raw stack trace.
+  const webPort = await freePort(Number(process.env.PORT) || 3000);
+  if (webPort !== (Number(process.env.PORT) || 3000)) {
+    say(`Port 3000 is in use by something else, so this is on ${webPort}.`);
+  }
+
   const env = {
     ...process.env,
     NODE_ENV: 'development',
+    PORT: String(webPort),
     DATABASE_URL: `postgresql://${DB_USER}:${DB_PASSWORD}@127.0.0.1:${port}/${DB_NAME}`,
     PGSSL: 'false',
     JWT_SECRET: signingKey(),
@@ -309,7 +376,7 @@ async function main() {
 
   step('Starting the application…');
   console.log('\n  ' + '-'.repeat(52));
-  console.log('  Open  http://localhost:' + (process.env.PORT || 3000));
+  console.log('  Open  http://localhost:' + webPort);
   console.log('  Sign in with the accounts listed on the sign-in page.');
   console.log('  Press Ctrl+C to stop.');
   console.log('  ' + '-'.repeat(52) + '\n');
