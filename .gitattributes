@@ -1,0 +1,19 @@
+# Keep line endings predictable whoever clones this, on whatever settings.
+* text=auto
+
+# Windows batch files are run by cmd.exe, which wants carriage returns. A
+# checkout that gave them Unix endings would break the launcher on exactly
+# the machine it exists for.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Shell scripts must not get carriage returns, for the mirror-image reason.
+*.sh text eol=lf
+
+# Not text: leave these alone.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.svg text
+*.woff2 binary
+*.zip binary
