@@ -112,6 +112,64 @@ function isElevated() {
   return probe.status === 0;
 }
 
+/**
+ * Stops any PostgreSQL left over from a previous run of THIS project.
+ *
+ * Killing the window, or answering yes to the Command Prompt's "Terminate
+ * batch job?", destroys the whole process tree at once. PostgreSQL's worker
+ * processes — the checkpointer, the writer, the logger — can outlive the
+ * postmaster that owned them, and they keep the shared memory segment
+ * attached. The next run then fails with "pre-existing shared memory block
+ * is still in use", which the lock file cannot reveal because the process
+ * it names is genuinely gone.
+ *
+ * Only binaries inside this project's own node_modules are considered, so a
+ * PostgreSQL the person installed themselves, or one belonging to another
+ * project, is never touched.
+ */
+function stopLeftoverServers() {
+  const ours = path.join(ROOT, 'node_modules', '@embedded-postgres');
+  let pids = [];
+
+  try {
+    if (process.platform === 'win32') {
+      // -Command rather than a script file, so the execution policy that
+      // blocks npm.ps1 does not apply here either.
+      const query =
+        'Get-CimInstance Win32_Process | ' +
+        "Where-Object { $_.ExecutablePath -like '*@embedded-postgres*' } | " +
+        'ForEach-Object { "$($_.ProcessId)|$($_.ExecutablePath)" }';
+      const out = spawnSync('powershell', ['-NoProfile', '-Command', query], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      pids = String(out.stdout || '')
+        .split('\n')
+        .map((line) => line.trim().split('|'))
+        .filter(([, exe]) => exe && path.resolve(exe).startsWith(path.resolve(ours)))
+        .map(([pid]) => Number.parseInt(pid, 10));
+    } else {
+      const out = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' });
+      pids = String(out.stdout || '')
+        .split('\n')
+        .filter((line) => line.includes(ours))
+        .map((line) => Number.parseInt(line.trim().split(/\s+/)[0], 10));
+    }
+  } catch {
+    return 0; // Best effort: start() will report whatever is still wrong.
+  }
+
+  const alive = pids.filter((pid) => Number.isInteger(pid) && pid > 0 && isRunning(pid));
+  for (const pid of alive) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      /* gone between listing and killing, which is the outcome we wanted */
+    }
+  }
+  return alive.length;
+}
+
 /** Whether a process id belongs to something still alive. */
 function isRunning(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -342,6 +400,10 @@ async function main() {
       await waitForExit(owner, 15000);
     }
 
+    // The postmaster named in the lock may be gone while its workers are
+    // not, and those are what hold the shared memory.
+    stopLeftoverServers();
+
     if (!isRunning(owner)) {
       try {
         fs.rmSync(lock);
@@ -390,7 +452,25 @@ async function main() {
     }
 
     step('Starting the database…');
-    await postgres.start();
+    try {
+      await postgres.start();
+    } catch (first) {
+      // Almost always a previous run's workers still holding the shared
+      // memory. Clear them and try once more, rather than handing the
+      // person a paragraph about shared memory blocks.
+      const stopped = stopLeftoverServers();
+      if (!stopped) throw first;
+
+      say(`Cleared ${stopped} process${stopped === 1 ? '' : 'es'} left by a previous run. Starting again…`);
+      // The operating system needs a moment to release the shared memory.
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      try {
+        fs.rmSync(path.join(DATA_DIR, 'postmaster.pid'));
+      } catch {
+        /* usually already gone */
+      }
+      await postgres.start();
+    }
 
     if (!clusterExists) {
       await postgres.createDatabase(DB_NAME);

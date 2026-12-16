@@ -432,6 +432,7 @@ Nothing needs reinstalling or reseeding. To wipe the data and start fresh,
 | --- | --- |
 | `npm : File ...\npm.ps1 cannot be loaded because running scripts is disabled` | Windows blocks PowerShell scripts by default. Type `npm.cmd` instead of `npm` — see below |
 | `Execution of PostgreSQL by a user with administrative permissions is not permitted` | The window is running as administrator. Close it and use an ordinary one — see below |
+| `pre-existing shared memory block is still in use` | A database from a previous run is still going. The application clears it and starts anyway; if it does not, close every Command Prompt window, or restart the computer |
 | `'node' is not recognised` | Node is not installed, or PowerShell was open during the install. Close it and open a new one |
 | `'psql' is not recognised` | PostgreSQL is installed but not on the `PATH` — see step 2 |
 | `ECONNREFUSED 127.0.0.1:5432` | PostgreSQL is not running. Search Windows for *Services*, find `postgresql-x64-17`, and start it |
