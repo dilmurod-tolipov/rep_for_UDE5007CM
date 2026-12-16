@@ -32,18 +32,20 @@ nothing else — **no PostgreSQL, no configuration, no administrator rights**:
 
 ```
 git clone https://github.com/dilmurod-tolipov/rep_for_UDE5007CM.git
-cd rep_for_UDE5007CM
-npm install
-npm run start:here
 ```
 
-Then open <http://localhost:3000>.
+Then **double-click `START-HERE.cmd`** in the folder that appears, or run
+`.\START-HERE.cmd` from a terminal. Open <http://localhost:3000> when it says
+it is ready.
 
-On Windows, if `npm` is refused with *"running scripts is disabled on this
-system"*, type `npm.cmd` instead of `npm` in each command. That is Windows
-blocking PowerShell scripts, not a problem with the project;
+That one file is deliberate. Windows disables PowerShell scripts by default
+and npm is installed as one, so `npm install` fails on a computer that has
+never been used for development — which is the computer this route is written
+for. A `.cmd` file runs through the Command Prompt, where no such policy
+applies, and it changes no setting on the machine. To type the commands
+yourself instead, use `npm.cmd install` and `npm.cmd run start:here`;
 [`docs/installation.md`](docs/installation.md#running-scripts-is-disabled-on-this-system)
-explains it.
+explains why `npm.cmd` and not `npm`.
 
 `npm run start:here` runs a private copy of PostgreSQL out of the project
 folder, builds the database, fills it with 32 books, 13 accounts and a history

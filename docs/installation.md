@@ -38,38 +38,46 @@ matter.
 ## The short route: nothing to install
 
 If the computer has **Node.js 20 or newer** and nothing else — no PostgreSQL,
-no configuration, no administrator rights — this is the whole procedure:
+no configuration, no administrator rights — this is the whole procedure.
+
+Download the project:
 
 ```powershell
 git clone https://github.com/dilmurod-tolipov/rep_for_UDE5007CM.git
 ```
 
-```powershell
-cd rep_for_UDE5007CM
-```
+Then open the `rep_for_UDE5007CM` folder in File Explorer and **double-click
+`START-HERE.cmd`**. That is the entire second step. A black window opens and
+reports what it is doing.
+
+From a terminal instead, if you prefer:
 
 ```powershell
-npm install
-```
-
-```powershell
-npm run start:here
+cd rep_for_UDE5007CM; .\START-HERE.cmd
 ```
 
 Then open <http://localhost:3000>. The sign-in page shows the demonstration
 passwords, because the site is running on your own machine.
 
-> **If `npm` is refused with "running scripts is disabled on this system"**,
-> type **`npm.cmd`** instead of `npm` in every command — `npm.cmd install`,
-> `npm.cmd run start:here`. Nothing else changes. This is explained under
-> [when something goes wrong](#when-something-goes-wrong), and it is common on
-> a machine that has never been used for development.
+> **Why a .cmd file rather than `npm install`?** Windows disables PowerShell
+> scripts by default, and npm is installed as one, so `npm install` fails on a
+> computer that has never been used for development. `START-HERE.cmd` runs
+> through the Command Prompt, which has no such policy. It changes no setting
+> on the machine. If you would rather type the npm commands yourself, use
+> `npm.cmd install` and `npm.cmd run start:here` — `npm.cmd` is unaffected by
+> the policy too. Both are explained under
+> [when something goes wrong](#when-something-goes-wrong).
 
-`npm run start:here` runs a private copy of PostgreSQL from inside the project
-folder. It creates the database, loads 32 books, 13 accounts and a history of
-loans, and starts the application, printing each step as it goes. The first run
-downloads that copy of PostgreSQL — about 113 MB — and takes a couple of
-minutes. Later runs start in seconds and keep the data from last time.
+`START-HERE.cmd` checks that Node is installed, installs what the application
+needs the first time, then runs a private copy of PostgreSQL that lives with
+the project. It creates the database, loads 32 books, 13 accounts and a
+history of loans, and starts the application, printing each step as it goes.
+The first run downloads that copy of PostgreSQL — about 113 MB — and takes a
+couple of minutes. Later runs start in seconds and keep the data from last
+time.
+
+If something else is already using port 3000, it picks a free port instead and
+prints the address to open.
 
 No administrator rights are needed, and nothing is installed system-wide.
 
