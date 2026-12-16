@@ -38,6 +38,10 @@ Then **double-click `START-HERE.cmd`** in the folder that appears, or run
 `.\START-HERE.cmd` from a terminal. Open <http://localhost:3000> when it says
 it is ready.
 
+Use an **ordinary** window, not an administrator one: PostgreSQL refuses to
+run with administrative rights, as a safety rule of its own. Nothing here
+needs them.
+
 That one file is deliberate. Windows disables PowerShell scripts by default
 and npm is installed as one, so `npm install` fails on a computer that has
 never been used for development — which is the computer this route is written

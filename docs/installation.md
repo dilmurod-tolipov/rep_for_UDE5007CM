@@ -431,6 +431,7 @@ Nothing needs reinstalling or reseeding. To wipe the data and start fresh,
 | What you see | What it means |
 | --- | --- |
 | `npm : File ...\npm.ps1 cannot be loaded because running scripts is disabled` | Windows blocks PowerShell scripts by default. Type `npm.cmd` instead of `npm` — see below |
+| `Execution of PostgreSQL by a user with administrative permissions is not permitted` | The window is running as administrator. Close it and use an ordinary one — see below |
 | `'node' is not recognised` | Node is not installed, or PowerShell was open during the install. Close it and open a new one |
 | `'psql' is not recognised` | PostgreSQL is installed but not on the `PATH` — see step 2 |
 | `ECONNREFUSED 127.0.0.1:5432` | PostgreSQL is not running. Search Windows for *Services*, find `postgresql-x64-17`, and start it |
@@ -441,6 +442,29 @@ Nothing needs reinstalling or reseeding. To wipe the data and start fresh,
 | `EADDRINUSE: address already in use :::3000` | Something is already on port 3000, probably an earlier copy of this server. Close it, or set `PORT=3001` in `.env` |
 | `relation "books" does not exist` | The tables were never created. Run `npm run db:setup` |
 | The page loads but is unstyled | `npm install` did not finish. Run it again and watch for errors |
+
+### "Execution of PostgreSQL by a user with administrative permissions is not permitted"
+
+The window is running as administrator. PostgreSQL will not start under such
+an account, and that is PostgreSQL's own rule rather than anything to do with
+this project: a database server that runs with full control of the machine
+turns any compromise of the database into a compromise of the computer, so it
+declines.
+
+The fix is to use an ordinary window. Close the administrator one, open the
+project folder in File Explorer and double-click `START-HERE.cmd` — plain
+double-click, not **Run as administrator**. Nothing in this project needs
+administrator rights at any point, which is one of the reasons it was built
+this way.
+
+**Delete the `.localdb` folder first** if one exists. It was created by the
+administrator account and an ordinary account cannot use it. It will be
+rebuilt and refilled on the next run.
+
+This is easy to trigger by accident: an elevated window often sits open from
+some earlier task, and nothing about it looks different until something
+refuses to run in it. The launcher now notices and says so before any
+database work begins, rather than failing several steps in.
 
 ### "Running scripts is disabled on this system"
 

@@ -94,6 +94,24 @@ const say = (message) => console.log(`\n  ${message}`);
 // skipped, so they are plain lines with a marker instead.
 const step = (message) => console.log(`\n  -> ${message}`);
 
+/**
+ * Whether this is running with administrative rights.
+ *
+ * It matters because PostgreSQL refuses to start under such an account —
+ * its own safety rule, so that a compromise of the database server is not
+ * a compromise of the machine. Left undetected it fails several steps in,
+ * with a half-built database behind it and a message about unprivileged
+ * user IDs that means nothing to someone running this for the first time.
+ */
+function isElevated() {
+  if (process.platform !== 'win32') {
+    return typeof process.getuid === 'function' && process.getuid() === 0;
+  }
+  // `net session` needs administrative rights and does nothing without them.
+  const probe = spawnSync('net', ['session'], { stdio: 'ignore', windowsHide: true });
+  return probe.status === 0;
+}
+
 /** Whether a process id belongs to something still alive. */
 function isRunning(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -255,6 +273,21 @@ function run(script, env) {
 }
 
 async function main() {
+  if (isElevated()) {
+    console.error('\n  This is running as administrator, and PostgreSQL refuses to');
+    console.error("  start that way. That is PostgreSQL's own safety rule, not a");
+    console.error('  problem with this project.\n');
+    console.error('  Close this window and open an ordinary one — or simply');
+    console.error('  double-click START-HERE.cmd. Nothing here needs');
+    console.error('  administrator rights.\n');
+    if (fs.existsSync(DATA_DIR)) {
+      console.error('  Delete this folder first; the administrator account made it');
+      console.error('  and an ordinary one cannot use it:\n');
+      console.error(`    ${DATA_DIR}\n`);
+    }
+    process.exit(1);
+  }
+
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 20) {
     console.error(`\n  This needs Node.js 20 or newer. This is ${process.version}.`);

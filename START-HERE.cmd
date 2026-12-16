@@ -32,6 +32,28 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem PostgreSQL refuses to run under an account with administrative rights,
+rem as a deliberate safety measure of its own. Caught here, because left to
+rem itself it fails several steps later with a half-built database behind it.
+net session >nul 2>&1
+if %errorlevel%==0 (
+  echo   This window is running as administrator, and PostgreSQL refuses
+  echo   to start that way. It is a safety rule of PostgreSQL's own, not
+  echo   a problem with this project.
+  echo.
+  echo   Close this window. Open the folder in File Explorer and
+  echo   double-click START-HERE.cmd, without "Run as administrator".
+  echo   Nothing here needs administrator rights.
+  echo.
+  if exist ".localdb\" (
+    echo   Also delete the .localdb folder first: it was created by the
+    echo   administrator account and is no use to a normal one.
+    echo.
+  )
+  pause
+  exit /b 1
+)
+
 for /f "delims=" %%v in ('node --version') do set NODE_VERSION=%%v
 echo   Node.js %NODE_VERSION%
 
