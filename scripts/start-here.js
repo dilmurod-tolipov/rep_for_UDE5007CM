@@ -379,6 +379,11 @@ async function main() {
     ...process.env,
     NODE_ENV: 'development',
     PORT: String(webPort),
+    // The allow-list defaults to port 3000. On any other port every request
+    // that carries an Origin — which is every sign-in and every borrow —
+    // would be refused with a 403, while the pages themselves loaded
+    // perfectly, so the application would look broken rather than misconfigured.
+    CORS_ORIGINS: `http://localhost:${webPort},http://127.0.0.1:${webPort}`,
     DATABASE_URL: `postgresql://${DB_USER}:${DB_PASSWORD}@127.0.0.1:${port}/${DB_NAME}`,
     PGSSL: 'false',
     JWT_SECRET: signingKey(),
