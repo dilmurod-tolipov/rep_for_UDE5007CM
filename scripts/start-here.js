@@ -117,16 +117,25 @@ async function waitForExit(pid, limit) {
   return !isRunning(pid);
 }
 
-/** Free TCP port, so a PostgreSQL already on 5432 is never disturbed. */
-function freePort(preferred) {
+/**
+ * A free TCP port, so a PostgreSQL already on 5432 is never disturbed and a
+ * busy 3000 is stepped around.
+ *
+ * The address matters as much as the port. Windows will hand out
+ * 127.0.0.1:3000 while another process holds 0.0.0.0:3000, so a test bound
+ * to the loopback address says a port is free that the web server, which
+ * binds every address, cannot then have. Each caller tests the address it
+ * is actually going to use.
+ */
+function freePort(preferred, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const server = net.createServer();
-    server.once('error', () => resolve(freePort(0)));
+    server.once('error', () => resolve(freePort(0, host)));
     server.once('listening', () => {
       const { port } = server.address();
       server.close(() => resolve(port));
     });
-    server.listen(preferred, '127.0.0.1');
+    server.listen(preferred, host);
   });
 }
 
@@ -359,9 +368,11 @@ async function main() {
 
   // Port 3000 is popular — another dev server, or something the person has
   // no idea is running — and losing it used to end in a raw stack trace.
-  const webPort = await freePort(Number(process.env.PORT) || 3000);
-  if (webPort !== (Number(process.env.PORT) || 3000)) {
-    say(`Port 3000 is in use by something else, so this is on ${webPort}.`);
+  // '0.0.0.0' because that is what src/server.js listens on.
+  const wanted = Number(process.env.PORT) || 3000;
+  const webPort = await freePort(wanted, '0.0.0.0');
+  if (webPort !== wanted) {
+    say(`Port ${wanted} is in use by something else, so this is on ${webPort}.`);
   }
 
   const env = {
