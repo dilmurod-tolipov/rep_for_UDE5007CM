@@ -52,8 +52,11 @@ PostgreSQL, about 113 MB, and takes a couple of minutes; after that it starts
 in seconds. The sign-in page shows the demonstration passwords when the site is
 running on your own machine.
 
-Nothing is installed outside the project folder. Deleting the folder removes
-every trace of it. The `.localdb` folder inside it holds the data: delete that
+Nothing is installed system-wide and no administrator rights are needed. The
+data goes in a `.localdb` folder inside the project, except when the project
+is in a synced folder — OneDrive, Dropbox, Google Drive — where a sync client
+and a running database interfere with each other; there it goes to your local
+application data instead, and the command prints the path. Delete that folder
 to start over.
 
 ### 3. Run it against a PostgreSQL you installed yourself

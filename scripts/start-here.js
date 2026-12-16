@@ -23,14 +23,71 @@ const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const DATA_DIR = path.join(ROOT, '.localdb');
 const ENV_FILE = path.join(ROOT, '.env.local');
+
+/**
+ * Where the database cluster lives.
+ *
+ * Normally inside the project, which keeps everything in one place. But a
+ * folder that a sync client is watching is the wrong home for a running
+ * database: OneDrive, Dropbox and Google Drive upload files while PostgreSQL
+ * has them open, and on Windows that shows up as a database that starts one
+ * time and not the next. Desktop and Documents are inside OneDrive on a
+ * default Windows installation, so this is the common case, not the odd one.
+ *
+ * When the project is in a synced folder the cluster goes to local
+ * application data instead, in a directory named after this project's path so
+ * two checkouts never share one.
+ */
+const SYNCED = /[\\/](OneDrive|Dropbox|Google Drive|iCloudDrive)([\\/]|$)/i;
+
+function chooseDataDir() {
+  if (!SYNCED.test(ROOT)) {
+    return { dir: path.join(ROOT, '.localdb'), synced: false };
+  }
+
+  const base =
+    process.env.LOCALAPPDATA ||
+    process.env.XDG_STATE_HOME ||
+    path.join(os.homedir(), '.local', 'state');
+  const key = crypto.createHash('sha1').update(ROOT).digest('hex').slice(0, 12);
+
+  return { dir: path.join(base, 'library-management-system', key), synced: true };
+}
+
+const { dir: DATA_DIR, synced: DATA_DIR_MOVED } = chooseDataDir();
+
+// Written only once the database has been built AND filled. Its absence is
+// what marks a run as unfinished: the cluster directory exists from the
+// moment PostgreSQL is initialised, several steps before there is anything
+// in it, so the directory alone is not evidence of a usable library.
+const READY_FILE = path.join(DATA_DIR, 'lms-seeded.txt');
 const DB_USER = 'lms';
 const DB_PASSWORD = 'lms';
 const DB_NAME = 'library';
+
+/** Turns anything that was thrown into something worth reading. */
+function describe(error) {
+  if (error instanceof StartupError) return error.message;
+  if (error && error.message) return error.message;
+  if (error === undefined || error === null) return 'the database exited without saying why';
+  return String(error);
+}
+
+/** Carries the database's own output alongside whatever was thrown. */
+class StartupError extends Error {
+  constructor(message, cause, log) {
+    const detail = cause && cause.message ? `${message}: ${cause.message}` : message;
+    super(detail);
+    this.name = 'StartupError';
+    this.cause = cause;
+    this.log = log || [];
+  }
+}
 
 const say = (message) => console.log(`\n  ${message}`);
 // Numbering the steps would mean renumbering them when the download is
@@ -144,8 +201,38 @@ async function main() {
   }
 
   const EmbeddedPostgres = require('embedded-postgres').default;
-  const firstRun = !fs.existsSync(DATA_DIR);
+  const clusterExists = fs.existsSync(path.join(DATA_DIR, 'PG_VERSION'));
+  const seeded = fs.existsSync(READY_FILE);
   const port = await freePort(5433);
+
+  if (DATA_DIR_MOVED) {
+    say(`Database directory: ${DATA_DIR}`);
+    console.log('        (kept out of the synced folder this project is in,');
+    console.log('        because a sync client and a running database fight)');
+  }
+
+  // A cluster killed rather than stopped leaves its lock file behind, and
+  // PostgreSQL then refuses to start on the grounds that it is already
+  // running. Nothing is: no process holds this directory at this point.
+  const lock = path.join(DATA_DIR, 'postmaster.pid');
+  if (clusterExists && fs.existsSync(lock)) {
+    try {
+      fs.rmSync(lock);
+      say('Cleared a lock file left by a previous run.');
+    } catch {
+      /* if it cannot be removed, start() will say so with the log attached */
+    }
+  }
+
+    // PostgreSQL's own output is kept rather than discarded: it is quiet on a
+  // good run and is the only thing that explains a bad one. It is held back
+  // and printed if something fails, so a normal start stays readable.
+  const log = [];
+  const remember = (line) => {
+    const text = String(line).trimEnd();
+    if (text) log.push(text);
+    if (log.length > 200) log.shift();
+  };
 
   const postgres = new EmbeddedPostgres({
     databaseDir: DATA_DIR,
@@ -153,22 +240,28 @@ async function main() {
     password: DB_PASSWORD,
     port,
     persistent: true,
-    onLog: () => {},
-    onError: () => {},
+    onLog: remember,
+    onError: remember,
   });
 
-  if (firstRun) {
-    step('Creating a database inside this folder…');
-    await postgres.initialise();
-  } else {
-    step('Using the database already in .localdb…');
-  }
+  // Any of these three can fail, and the reason is almost always in the
+  // database's own output rather than in the thrown value.
+  try {
+    if (!clusterExists) {
+      step('Creating the database…');
+      await postgres.initialise();
+    } else {
+      step('Using the database from last time…');
+    }
 
-  step('Starting the database…');
-  await postgres.start();
+    step('Starting the database…');
+    await postgres.start();
 
-  if (firstRun) {
-    await postgres.createDatabase(DB_NAME);
+    if (!clusterExists) {
+      await postgres.createDatabase(DB_NAME);
+    }
+  } catch (error) {
+    throw new StartupError('the database would not start', error, log);
   }
 
   const env = {
@@ -191,17 +284,26 @@ async function main() {
   };
 
   try {
-    if (firstRun) {
+    if (!seeded) {
+      // Reached on a first run, and on a retry after one that failed partway:
+      // every step below is safe to repeat, so an unfinished attempt simply
+      // finishes here rather than leaving an empty library behind.
       step('Filling the library with books, members and loans…\n');
       run('migrate.js', env);
       run('seed.js', env);
       run('seed-users.js', env);
       run('seed-demo.js', env);
+      fs.writeFileSync(
+        READY_FILE,
+        'Written once the library was built and filled. Delete this file to ' +
+          'have it filled again on the next start.\n',
+        'utf8',
+      );
     } else {
       step('The library is already set up, leaving it as it is.');
     }
   } catch (error) {
-    console.error(`\n  ${error.message}`);
+    console.error(`\n  ${describe(error)}`);
     return shutdown(1);
   }
 
@@ -225,6 +327,22 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`\n  Could not start: ${error.message}\n`);
+  // A rejection is not always an Error — embedded-postgres can reject with
+  // nothing at all — and reading .message off that hid the real failure
+  // behind a TypeError from this very handler.
+  const reason = describe(error);
+
+  console.error(`\n  Could not start: ${reason}\n`);
+
+  if (error instanceof StartupError && error.log.length) {
+    console.error('  The database said:\n');
+    for (const line of error.log.slice(-25)) console.error(`    ${line}`);
+    console.error('');
+  }
+
+  console.error('  If that is not clear, delete this folder and try again:\n');
+  console.error(`    ${DATA_DIR}\n`);
+  console.error('  or follow docs/installation.md to use a PostgreSQL you');
+  console.error('  install yourself.\n');
   process.exit(1);
 });

@@ -71,9 +71,18 @@ loans, and starts the application, printing each step as it goes. The first run
 downloads that copy of PostgreSQL — about 113 MB — and takes a couple of
 minutes. Later runs start in seconds and keep the data from last time.
 
-Nothing is installed outside the project folder, and no administrator rights
-are needed. Deleting the folder removes every trace of it. To start the data
-over, delete the `.localdb` folder inside it and run the command again.
+No administrator rights are needed, and nothing is installed system-wide.
+
+**Where the data lives.** Normally in a `.localdb` folder inside the project.
+The one exception is a project kept in OneDrive, Dropbox, Google Drive or
+iCloud — including anything on the Desktop or in Documents on a default
+Windows installation, which OneDrive syncs. A sync client uploads files while
+PostgreSQL has them open, which makes a database that starts one time and not
+the next, so in that case the data goes to your local application data folder
+instead. The command prints the exact path when it does this.
+
+To start the data over, delete that folder and run the command again. It will
+be rebuilt and refilled.
 
 If you only have Node to install, that is
 [step 1](#1-install-nodejs) below and nothing else.
