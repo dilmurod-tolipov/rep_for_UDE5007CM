@@ -166,7 +166,21 @@ function downloadEmbeddedPostgres() {
   console.log('        administrator rights are needed. It goes into');
   console.log('        node_modules inside this folder.\n');
 
-  const installed = npmRun(['install', 'embedded-postgres', '--no-save', '--no-audit', '--no-fund']);
+  // --ignore-scripts, then the package's own postinstall is run directly
+  // below. Recent npm holds install scripts back until a person approves
+  // them at a prompt, and printing that prompt in the middle of this —
+  // where there is nobody to answer it, and where it reads like something
+  // has gone wrong — helps no one. Running the script ourselves is the
+  // same work, done predictably.
+  const installed = npmRun([
+    'install',
+    'embedded-postgres',
+    '--no-save',
+    '--no-audit',
+    '--no-fund',
+    '--ignore-scripts',
+    '--loglevel=error',
+  ]);
 
   if (installed.status !== 0) {
     throw new Error(
@@ -175,10 +189,30 @@ function downloadEmbeddedPostgres() {
     );
   }
 
-  // Some npm versions hold back a package's install scripts until they are
-  // approved, and this package unpacks its binaries in one of them. Without
-  // this the copy is half-installed and fails later with something cryptic.
-  npmRun(['approve-scripts', '--allow-scripts-pending']);
+  hydrateBinaries();
+}
+
+/**
+ * The platform package rebuilds symbolic links that npm cannot carry inside
+ * a tarball. On Windows there are none and this does nothing; on macOS and
+ * Linux the PostgreSQL binaries do not work without it.
+ */
+function hydrateBinaries() {
+  const platform = path.join(
+    ROOT,
+    'node_modules',
+    '@embedded-postgres',
+    `${process.platform}-${process.arch}`,
+  );
+  const script = path.join(platform, 'scripts', 'hydrate-symlinks.js');
+
+  if (!fs.existsSync(script)) return;
+
+  const result = spawnSync(process.execPath, [script], { cwd: platform, stdio: 'ignore' });
+  if (result.status !== 0) {
+    console.log('        (could not finish unpacking; if the database will');
+    console.log('        not start, delete node_modules and try again)');
+  }
 }
 
 /** A signing key, generated once and kept, so sessions survive a restart. */

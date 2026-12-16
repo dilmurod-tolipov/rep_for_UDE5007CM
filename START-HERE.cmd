@@ -39,7 +39,7 @@ if not exist "node_modules\" (
   echo.
   echo   -^> Installing what the application needs ^(once only^)...
   echo.
-  call npm.cmd install --no-audit --no-fund
+  call npm.cmd install --no-audit --no-fund --loglevel=error
   if errorlevel 1 (
     echo.
     echo   The install did not finish. The usual cause is no internet
